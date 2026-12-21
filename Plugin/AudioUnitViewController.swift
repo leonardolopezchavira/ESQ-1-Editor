@@ -12,7 +12,7 @@ public final class AudioUnitViewController: AUViewController, AUAudioUnitFactory
         let h = NSHostingView(rootView: PluginRootView(unit: unit))
         hosting = h
         view = h
-        preferredContentSize = NSSize(width: 1180, height: 780)
+        preferredContentSize = NSSize(width: 1180, height: 672)
     }
 
     public func createAudioUnit(with componentDescription: AudioComponentDescription) throws -> AUAudioUnit {
@@ -25,7 +25,7 @@ public final class AudioUnitViewController: AUViewController, AUAudioUnitFactory
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.hosting?.rootView = PluginRootView(unit: u)
-                self.preferredContentSize = kind == .sat ? NSSize(width: 520, height: 200) : NSSize(width: 1180, height: 780)
+                self.preferredContentSize = kind == .sat ? NSSize(width: 520, height: 200) : NSSize(width: 1180, height: 672)
             }
         }
         return u

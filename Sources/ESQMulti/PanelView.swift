@@ -73,7 +73,7 @@ struct PanelView: View {
     var openSetup: () -> Void
     @State private var splitMap = false
 
-    static let size = CGSize(width: 1160, height: 770)
+    static let size = CGSize(width: 1160, height: 768)
     static let keysHeight: CGFloat = 0
 
     var body: some View {
@@ -93,9 +93,10 @@ struct PanelView: View {
             .frame(width: total.width, height: total.height)
             .scaleEffect(s, anchor: .topLeading)
             .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
-            .offset(x: max(0, (g.size.width - total.width * s) / 2))
+            .offset(x: max(0, (g.size.width - total.width * s) / 2), y: max(0, (g.size.height - total.height * s) / 2))
         }
         .background(Face.panel)
+        .background(WindowFitter(aspect: Self.size.height / Self.size.width))
         .sheet(isPresented: $splitMap) {
             VStack { SplitEditor(onClose: { splitMap = false }) }.padding(20).frame(width: 1000, height: 460)
         }
@@ -554,4 +555,45 @@ struct KeyboardStrip: View {
         }
         return whites[i]
     }
+}
+
+/// Keeps the window's height matched to the panel's width, so the panel has no empty
+/// band below or beside it. It changes only the height and keeps the window's top edge.
+struct WindowFitter: NSViewRepresentable {
+    let aspect: CGFloat
+
+    final class FitView: NSView {
+        var aspect: CGFloat = 0.66
+        private var fitting = false
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self)
+            if let w = window {
+                NotificationCenter.default.addObserver(self, selector: #selector(endResize), name: NSWindow.didEndLiveResizeNotification, object: w)
+            }
+            DispatchQueue.main.async { self.fit() }
+        }
+        @objc func endResize() { DispatchQueue.main.async { self.fit() } }
+        override func setFrameSize(_ s: NSSize) { super.setFrameSize(s); DispatchQueue.main.async { self.fit() } }
+        func fit() {
+            guard !fitting, !Shared.isPlugin, let w = window, !w.inLiveResize, w.styleMask.contains(.resizable), !w.styleMask.contains(.fullScreen),
+                  bounds.width > 100 else { return }
+            let want = (bounds.width * aspect).rounded()
+            let delta = want - bounds.height
+            guard abs(delta) > 1 else { return }
+            var f = w.frame
+            f.size.height += delta
+            f.origin.y -= delta
+            if let screen = w.screen?.visibleFrame {
+                if f.height > screen.height { return }
+                if f.minY < screen.minY { f.origin.y = screen.minY }
+            }
+            fitting = true
+            w.setFrame(f, display: true, animate: false)
+            fitting = false
+        }
+    }
+
+    func makeNSView(context: Context) -> FitView { let v = FitView(); v.aspect = aspect; return v }
+    func updateNSView(_ v: FitView, context: Context) { v.aspect = aspect; DispatchQueue.main.async { v.fit() } }
 }
