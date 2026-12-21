@@ -28,9 +28,9 @@ The **Panel** page (the first page, and the plug-in's first page) is a recreatio
 - **VOICE:** OSC 1-3, DCA 1-3, Filter, DCA 4, LFO 1-3, ENV 1-4, Mono (MODES page) and Split open ESQ-1 style edit pages. A soft key selects a field, then the arrows or the DATA ENTRY slider change it. Sync, AM, Mono and RESTART VC/ENV/OSC/CYC show their state on LEDs; Sync, AM and RESTART toggle directly. Pressing a page button again goes back to program select.
 - **Write:** WRITE PROGRAM, name with the arrows and LEFT/RIGHT, then *NEXT* and a soft key for the destination slot. **Compare** has an LED.
 - **Multi** (in Multi mode) shows the 9-strip mixer: name, key range, transpose and level cells over M/S/X LED buttons and a fader. The display shows the setups of a bank (MLTA1 …; **A/B/C** and **1-4** pick the bank, a soft key loads a setup). Click a Synth's name to choose its program on the display, or its range, transpose or level cell to change it with the arrows. **Voice** goes back to the program pages; **Setup** opens the Setup page. Outside Multi mode, Multi offers to restart in Multi mode.
-- **MOD** wheel sends CC 1. The keyboard strip below (61 keys, C2-C7, velocity 100) plays the mixer in Multi mode and the ESQ-1's channel in Basic.
+- **MOD** wheel sends CC 1 (into the mixer in Multi mode, on the ESQ-1's channel in Basic).
 
-The look follows the panel design notes of sq80-remake (colors, caps, keyboard) and the Unsoniq manual's screenshots; it is drawn in SwiftUI, not copied code. **Graphs** keeps the earlier editor with envelope, filter and LFO graphs, and **Mixer** the earlier list view of Multi.
+The look follows the panel design notes of sq80-remake (colors, caps) and the Unsoniq manual's screenshots; it is drawn in SwiftUI, not copied code. **Graphs** keeps the earlier editor with envelope, filter and LFO graphs, and **Mixer** the earlier list view of Multi.
 
 ## Basic mode
 

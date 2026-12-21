@@ -66,7 +66,7 @@ extension View {
 }
 
 /// The whole front panel, drawn in a 1160 × 800 design space and scaled to fit,
-/// with the keyboard strip below it.
+/// (KeyboardStrip below is kept for later but not shown.)
 struct PanelView: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var pm: PanelModel
@@ -74,7 +74,7 @@ struct PanelView: View {
     @State private var splitMap = false
 
     static let size = CGSize(width: 1160, height: 770)
-    static let keysHeight: CGFloat = 96
+    static let keysHeight: CGFloat = 0
 
     var body: some View {
         GeometryReader { g in
@@ -89,8 +89,6 @@ struct PanelView: View {
                     dataEntryButtons
                 }
                 .frame(width: Self.size.width, height: Self.size.height)
-                KeyboardStrip(onNote: { n, on in m.playFromPanel(on ? [0x90, UInt8(n), 100] : [0x80, UInt8(n), 0]) })
-                    .frame(width: Self.size.width, height: Self.keysHeight)
             }
             .frame(width: total.width, height: total.height)
             .scaleEffect(s, anchor: .topLeading)
