@@ -14,10 +14,10 @@ struct ESQMultiApp: App {
                 .environmentObject(model)
                 .environmentObject(model.store)
                 .environmentObject(model.device)
-                .frame(minWidth: 1180, minHeight: 640)
+                .frame(minWidth: 940, minHeight: 640)
                 .onAppear { NSApplication.shared.activate(ignoringOtherApps: true) }
         }
-        .defaultSize(width: 1180, height: 724)
+        .defaultSize(width: 1180, height: 748)
         .commands {
             CommandGroup(after: .newItem) {
                 Button("Restart Connection") { model.restart() }.keyboardShortcut("r", modifiers: [.command, .shift])

@@ -235,7 +235,7 @@ struct LibraryView: View {
                 .foregroundStyle(playing ? Panel.accent : Panel.vfd)
             Text(p.tag == .none ? " " : p.tag.label).font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary)
         }
-        .frame(width: 62, height: 40)
+        .frame(minWidth: 50, maxWidth: 62, minHeight: 40, maxHeight: 40)
         .background(RoundedRectangle(cornerRadius: 4).fill(selected ? Panel.vfdDim : Panel.face))
         .overlay(RoundedRectangle(cornerRadius: 4).stroke(selected ? Panel.vfd : Color.clear))
         .onTapGesture(count: 2) { m.audition(r); onEdit() }

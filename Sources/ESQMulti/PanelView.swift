@@ -57,7 +57,7 @@ struct PressStyle: ButtonStyle {
 struct PanelLabel: View {
     let text: String
     var color: Color = Face.label
-    var size: CGFloat = 12
+    var size: CGFloat = 13
     var body: some View { Text(text).font(.system(size: size, weight: .regular)).foregroundStyle(color).fixedSize() }
 }
 
@@ -73,7 +73,7 @@ struct PanelView: View {
     var openSetup: () -> Void
     @State private var splitMap = false
 
-    static let size = CGSize(width: 1160, height: 768)
+    static let size = CGSize(width: 1160, height: 792)
     static let keysHeight: CGFloat = 0
 
     var body: some View {
@@ -125,7 +125,7 @@ struct PanelView: View {
 
             HStack(spacing: 8) {
                 Circle().fill(m.ready ? Face.led : Color.orange).frame(width: 7, height: 7)
-                Text(m.ready ? "\(m.runningMode.rawValue.uppercased()) MODE" : "CONNECTING").font(.system(size: 11, weight: .medium)).tracking(1.5)
+                Text(m.ready ? "\(m.runningMode.rawValue.uppercased()) MODE" : "CONNECTING").font(.system(size: 13, weight: .medium)).tracking(1.5)
                 if m.busy { ProgressView().controlSize(.mini) }
             }
             .foregroundStyle(Color(white: 0.6)).fixedSize().position(x: 125, y: 290)
@@ -281,7 +281,7 @@ struct PanelView: View {
     var multiSection: some View {
         let s = m.multiEdit
         return ZStack(alignment: .topLeading) {
-            Button("Split map") { splitMap = true }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(Face.label.opacity(0.8))
+            Button("Split map") { splitMap = true }.buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(Face.label.opacity(0.8))
                 .at(1085, 290)
             RoundedRectangle(cornerRadius: 6).fill(Color(white: 0.05))
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.black, lineWidth: 3))
@@ -298,7 +298,7 @@ struct PanelView: View {
         let c = Panel.vfd.opacity(audible ? 1 : 0.45)
         func cell(_ text: String, _ y: CGFloat, _ f: PanelModel.StripField?, boxed: Bool = false) -> some View {
             Button { pm.selectStrip(i, field: f) } label: {
-                Text(text).font(.system(size: 13, weight: .regular, design: .monospaced)).foregroundStyle(c)
+                Text(text).font(.system(size: 14, weight: .regular, design: .monospaced)).foregroundStyle(c)
                     .padding(.horizontal, 4).padding(.vertical, 2)
                     .background(RoundedRectangle(cornerRadius: 3).fill(boxed ? Panel.vfd.opacity(0.18) : .clear))
                     .overlay(alignment: .bottom) { if sel && pm.stripField == f && f != nil { Rectangle().fill(Panel.vfd).frame(height: 1.5).offset(y: 2) } }
@@ -329,13 +329,13 @@ struct PanelView: View {
                         .frame(height: 34).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
-            .font(.system(size: 13, design: .monospaced)).foregroundStyle(c).fixedSize().at(x, 391)
+            .font(.system(size: 14, design: .monospaced)).foregroundStyle(c).fixedSize().at(x, 391)
             cell(String(format: "TR:%@%02d", st.transpose < 0 ? "-" : "+", abs(st.transpose)), 433, .transpose)
             cell("\(st.level)", 475, .level)
 
             ForEach(0..<3, id: \.self) { k in
                 let bx = x - 27 + CGFloat(k) * 27
-                PanelLabel(text: ["M", "S", "X"][k], color: Color(white: 0.7), size: 10).at(bx, 513)
+                PanelLabel(text: ["M", "S", "X"][k], color: Color(white: 0.7), size: 13).at(bx, 513)
                 let on = k == 0 ? st.mute : (k == 1 ? s.solo == i : st.x)
                 Cap(led: on, width: 24, height: 20) {
                     switch k {
@@ -557,36 +557,68 @@ struct KeyboardStrip: View {
     }
 }
 
-/// Keeps the window's height matched to the panel's width, so the panel has no empty
-/// band below or beside it. It changes only the height and keeps the window's top edge.
+/// Keeps the window in the panel's proportions, like an aspect-ratio lock: a drag on
+/// either edge resizes the window proportionally and it stays where it is left.
+/// The sidebar keeps its own width, so the lock is on the panel area, not the window.
 struct WindowFitter: NSViewRepresentable {
     let aspect: CGFloat
 
     final class FitView: NSView {
-        var aspect: CGFloat = 0.66
+        var aspect: CGFloat = 0.68
         private var fitting = false
+        private var last: NSSize = .zero
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             NotificationCenter.default.removeObserver(self)
-            if let w = window {
-                NotificationCenter.default.addObserver(self, selector: #selector(endResize), name: NSWindow.didEndLiveResizeNotification, object: w)
-            }
-            DispatchQueue.main.async { self.fit() }
+            last = .zero
+            scheduleFit()
         }
-        @objc func endResize() { DispatchQueue.main.async { self.fit() } }
-        override func setFrameSize(_ s: NSSize) { super.setFrameSize(s); DispatchQueue.main.async { self.fit() } }
+        override func setFrameSize(_ s: NSSize) {
+            super.setFrameSize(s)
+            if window?.inLiveResize == true { fit() } else { scheduleFit() }
+        }
+
+        /// Outside a drag (sidebar shown or hidden, page switch), wait for the layout to settle.
+        func scheduleFit() {
+            NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(fitLater), object: nil)
+            perform(#selector(fitLater), with: nil, afterDelay: 0.35)
+        }
+        @objc private func fitLater() { fit() }
+
+        /// The window's smallest content size (as set on the main view).
+        static let minContent = NSSize(width: 940, height: 640)
+
         func fit() {
-            guard !fitting, !Shared.isPlugin, let w = window, !w.inLiveResize, w.styleMask.contains(.resizable), !w.styleMask.contains(.fullScreen),
-                  bounds.width > 100 else { return }
-            let want = (bounds.width * aspect).rounded()
-            let delta = want - bounds.height
-            guard abs(delta) > 1 else { return }
+            guard !fitting, !Shared.isPlugin, let w = window, w.styleMask.contains(.resizable),
+                  !w.styleMask.contains(.fullScreen), bounds.width > 100, bounds.height > 100 else { return }
+            let size = bounds.size
+            defer { last = bounds.size }
+            // Space the window adds around the panel (the sidebar, the title bar).
+            let content = w.contentLayoutRect.size
+            let extraW = max(0, content.width - size.width), extraH = max(0, content.height - size.height)
+            let minW = Self.minContent.width - extraW, minH = Self.minContent.height - extraH
+            // Which edge is the person dragging? Follow that one and fit the other.
+            let dw = abs(size.width - last.width) * aspect, dh = abs(size.height - last.height)
+            var target: NSSize
+            if w.inLiveResize && last != .zero && dh > dw {
+                target = NSSize(width: (size.height / aspect).rounded(), height: size.height)
+            } else {
+                target = NSSize(width: size.width, height: (size.width * aspect).rounded())
+            }
+            // Never below the minimum size: grow both sides instead.
+            if target.height < minH { target = NSSize(width: (minH / aspect).rounded(), height: minH) }
+            if target.width < minW { target = NSSize(width: minW, height: (minW * aspect).rounded()) }
+            let dW = target.width - size.width, dH = target.height - size.height
+            guard abs(dW) > 1 || abs(dH) > 1 else { return }
             var f = w.frame
-            f.size.height += delta
-            f.origin.y -= delta
+            f.size.width += dW
+            f.size.height += dH
+            f.origin.y -= dH
             if let screen = w.screen?.visibleFrame {
-                if f.height > screen.height { return }
+                if f.height > screen.height || f.width > screen.width { return }
                 if f.minY < screen.minY { f.origin.y = screen.minY }
+                if f.maxX > screen.maxX { f.origin.x = max(screen.minX, screen.maxX - f.width) }
             }
             fitting = true
             w.setFrame(f, display: true, animate: false)
@@ -595,5 +627,5 @@ struct WindowFitter: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> FitView { let v = FitView(); v.aspect = aspect; return v }
-    func updateNSView(_ v: FitView, context: Context) { v.aspect = aspect; DispatchQueue.main.async { v.fit() } }
+    func updateNSView(_ v: FitView, context: Context) { v.aspect = aspect; v.scheduleFit() }
 }
