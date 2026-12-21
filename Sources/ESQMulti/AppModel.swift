@@ -92,6 +92,21 @@ final class AppModel: ObservableObject {
     @Published var template: ESQ1SequenceData? = UserDefaults.standard.data(forKey: "seqTemplate").map { ESQ1SequenceData(bytes: [UInt8]($0)) }
     @Published var lastNoteFromESQ: Int?
 
+    lazy var panel = PanelModel(model: self)
+
+    /// A channel message from the panel (keyboard strip, MOD wheel), without a channel:
+    /// in Multi it enters the mixer, in Basic it goes to the ESQ-1's channel.
+    func playFromPanel(_ msg: [UInt8]) {
+        guard var m = msg.first.map({ _ in msg }) else { return }
+        if runningMode == .multi {
+            m[0] = (m[0] & 0xF0) | UInt8(mixerChannel - 1)
+            for out in router.route(m) { device.send(out) }
+        } else {
+            m[0] = (m[0] & 0xF0) | UInt8(device.channel - 1)
+            device.send(m)
+        }
+    }
+
     init(host: Host = .standalone) {
         self.host = host
         if host.isPlugin { keyboardFeedsMixer = false; bridgeEnabled = false }
@@ -131,7 +146,7 @@ final class AppModel: ObservableObject {
         device.info("ESQ-1 answered on channel \(device.channel).")
         await readBanks()
         if runningMode == .multi { await multiStartup() }
-        display = "ESQ MULTI READY"
+        display = "ESQ-1 EDITOR READY"
         ready = true
         if let st = pendingState { pendingState = nil; apply(st) }
     }
@@ -425,9 +440,9 @@ final class AppModel: ObservableObject {
         case .ok:
             device.selectSequence(seqSlot)
             uploadedTracks = tracks
-        case .noAnswer: display = "RESTART ESQ MULTI - SEQ WRITE FAILED"; device.error("No answer to the sequence alert.")
-        case .rejected: display = "RESTART ESQ MULTI - SEQ WRITE FAILED"; device.error("Not enough sequencer memory.")
-        case .noFreeSequence: display = "RESTART ESQ MULTI - SEQ WRITE FAILED"; device.error("No free sequence location: erase SEQ \(seqSlot) on the ESQ-1.")
+        case .noAnswer: display = "RESTART ESQ-1 EDITOR - SEQ WRITE FAILED"; device.error("No answer to the sequence alert.")
+        case .rejected: display = "RESTART ESQ-1 EDITOR - SEQ WRITE FAILED"; device.error("Not enough sequencer memory.")
+        case .noFreeSequence: display = "RESTART ESQ-1 EDITOR - SEQ WRITE FAILED"; device.error("No free sequence location: erase SEQ \(seqSlot) on the ESQ-1.")
         }
         await device.sleep(0.2)
         device.keypad([.internalBank], label: "keypad INTERNAL")

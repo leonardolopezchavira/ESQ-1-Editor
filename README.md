@@ -1,4 +1,4 @@
-# ESQ Multi
+# ESQ-1 Editor
 
 A Mac app for the Ensoniq ESQ-1 (and SQ-80) that recreates Unsoniq: a librarian and program editor (Basic mode), and a 9-part multitimbral mixer (Multi mode).
 
@@ -8,16 +8,29 @@ The app needs only the Xcode Command Line Tools. With Xcode installed, the same 
 
 ```bash
 ./build-app.sh
-open "ESQ Multi.app"
+open "ESQ-1 Editor.app"
 ```
 
-`build-app.sh` runs the self-test first, then builds `ESQ Multi.app` in this folder (and `build-plugin.sh` for the plug-ins).
+`build-app.sh` runs the self-test first, then builds `ESQ-1 Editor.app` in this folder (and `build-plugin.sh` for the plug-ins).
 
 On the ESQ-1 MIDI page set **ENABLE = KEYS+CT+PC+SS+SX**. Pick the MIDI ports in **Setup**.
 
 ## Startup
 
-Like Unsoniq, the app waits for MIDI and the ESQ-1, then reads the Internal bank and backs it up to `~/Library/Application Support/ESQ Multi/Backups`. With **CARTRIDGE DUMP** on, it also reads Cart A and Cart B one program at a time (keypad CART, BANK, soft key, then a current program request) and backs them up. In Multi mode it backs up SEQ 25 and SEQ 30 first (**BACKUP SEQ**).
+Like Unsoniq, the app waits for MIDI and the ESQ-1, then reads the Internal bank and backs it up to `~/Library/Application Support/ESQ-1 Editor/Backups`. With **CARTRIDGE DUMP** on, it also reads Cart A and Cart B one program at a time (keypad CART, BANK, soft key, then a current program request) and backs them up. In Multi mode it backs up SEQ 25 and SEQ 30 first (**BACKUP SEQ**).
+
+## Front panel
+
+The **Panel** page (the first page, and the plug-in's first page) is a recreation of the ESQ-1's front:
+
+- **Display:** 2 × 40 slanted sixteen-segment characters with the unlit segments faintly visible, and the ESQ-1's underline cursor. Ten grey soft keys sit above and below it, over the five fields of each row.
+- **Program select** shows the bank (INT 1, CRA 2 …) and its 10 names; a soft key plays that program. **Internal / Cart A / Cart B** and **1-4** pick the bank, the arrows step through programs.
+- **VOICE:** OSC 1-3, DCA 1-3, Filter, DCA 4, LFO 1-3, ENV 1-4, Mono (MODES page) and Split open ESQ-1 style edit pages. A soft key selects a field, then the arrows or the DATA ENTRY slider change it. Sync, AM, Mono and RESTART VC/ENV/OSC/CYC show their state on LEDs; Sync, AM and RESTART toggle directly. Pressing a page button again goes back to program select.
+- **Write:** WRITE PROGRAM, name with the arrows and LEFT/RIGHT, then *NEXT* and a soft key for the destination slot. **Compare** has an LED.
+- **Multi** (in Multi mode) shows the 9-strip mixer: name, key range, transpose and level cells over M/S/X LED buttons and a fader. The display shows the setups of a bank (MLTA1 …; **A/B/C** and **1-4** pick the bank, a soft key loads a setup). Click a Synth's name to choose its program on the display, or its range, transpose or level cell to change it with the arrows. **Voice** goes back to the program pages; **Setup** opens the Setup page. Outside Multi mode, Multi offers to restart in Multi mode.
+- **MOD** wheel sends CC 1. The keyboard strip below (61 keys, C2-C7, velocity 100) plays the mixer in Multi mode and the ESQ-1's channel in Basic.
+
+The look follows the panel design notes of sq80-remake (colors, caps, keyboard) and the Unsoniq manual's screenshots; it is drawn in SwiftUI, not copied code. **Graphs** keeps the earlier editor with envelope, filter and LFO graphs, and **Mixer** the earlier list view of Multi.
 
 ## Basic mode
 
@@ -35,7 +48,7 @@ Like Unsoniq, the app waits for MIDI and the ESQ-1, then reads the Internal bank
 
 ## Setup page extras
 
-- **MIDI BRIDGE:** virtual ports "ESQ Multi BRIDGE In/Out" for a DAW. The ESQ-1 keyboard goes out on Bridge Out; what the DAW sends back on Bridge In goes through the mixer.
+- **MIDI BRIDGE:** virtual ports "ESQ-1 Editor BRIDGE In/Out" for a DAW. The ESQ-1 keyboard goes out on Bridge Out; what the DAW sends back on Bridge In goes through the mixer.
 - **Hi-Res Filter:** resonance 0-63 using the hidden sixth bit.
 - **Hidden Waves:** offers waves 32-74; rename them.
 - **Backup retention:** deletes old backups and always keeps the newest of each kind.
@@ -43,9 +56,9 @@ Like Unsoniq, the app waits for MIDI and the ESQ-1, then reads the Internal bank
 
 ## Audio Unit plug-ins
 
-Open `ESQ Multi.app` once after building so macOS registers the plug-ins. There are six AUv3 plug-ins (manufacturer "ESQ Multi"):
+Open `ESQ-1 Editor.app` once after building so macOS registers the plug-ins. There are six AUv3 plug-ins (manufacturer "ESQ-1 Editor"):
 
-- MIDI effects: **ESQ Multi: Basic**, **ESQ Multi: Multi**, **ESQ Multi: Sat**. Put one in the MIDI FX slot of a track with Logic's External Instrument, whose MIDI Destination is the ESQ-1 and whose Input is the audio input the ESQ-1 returns on.
+- MIDI effects: **ESQ-1 Editor: Basic**, **ESQ-1 Editor: Multi**, **ESQ-1 Editor: Sat**. Put one in the MIDI FX slot of a track with Logic's External Instrument, whose MIDI Destination is the ESQ-1 and whose Input is the audio input the ESQ-1 returns on.
 - Instruments for hosts without MIDI effects: **Basic Instr.**, **Multi Instr.**, **Sat Instr.** These send straight to the ESQ-1 port chosen in Setup and output silence; hear the ESQ-1 on an audio input (Logic's I/O plug-in or an audio track).
 
 What they do:
@@ -55,9 +68,9 @@ What they do:
 - **Multi:** the track's notes go through the 9-Synth mixer. Automation lanes: Synth 1-9 Volume, Mute, Transpose, Split Lo, Split Hi and eXpression, plus Multi Set and Solo. CC 7, CC 113-119 and Program Change on channels 1-9 from the track work as in the app. One per project.
 - **Sat:** nine Synth buttons and BYPASS ROUTING. Its track plays the chosen Synths of the Multi plug-in in the same project, through the mixer or straight to their channels.
 - The project keeps the whole state, including an unsaved edit and the current Multi setup. Host values sent before READY are ignored; tracks stay silent until READY.
-- The app and the plug-ins share the library, backups, MIDI ports and backup retention (in `~/Library/Application Support/ESQ Multi`). Only one of them drives the ESQ-1 at a time: the other shows PLUGIN ACTIVE or STANDALONE ACTIVE and continues a few seconds after the first one closes.
+- The app and the plug-ins share the library, backups, MIDI ports and backup retention (in `~/Library/Application Support/ESQ-1 Editor`). Only one of them drives the ESQ-1 at a time: the other shows PLUGIN ACTIVE or STANDALONE ACTIVE and continues a few seconds after the first one closes.
 
-Tested with `auval` (all six pass) and a small AU host against the fake ESQ-1: Multi startup and SEQ 25 upload, automation, split and transpose routing, Program Change re-upload, Sat through Multi, Basic Instr. sending to the ESQ-1 port, project state, the plug-in window and the app/plug-in lock. Not yet tried inside Logic or MainStage. Sat finds Multi only when the host runs both in the same plug-in process; if it says NEEDS ESQ MULTI while Multi is loaded, the host keeps them apart.
+Tested with `auval` (all six pass) and a small AU host against the fake ESQ-1: Multi startup and SEQ 25 upload, automation, split and transpose routing, Program Change re-upload, Sat through Multi, Basic Instr. sending to the ESQ-1 port, project state, the plug-in window and the app/plug-in lock. Not yet tried inside Logic or MainStage. Sat finds Multi only when the host runs both in the same plug-in process; if it says NEEDS ESQ-1 EDITOR while Multi is loaded, the host keeps them apart.
 
 ## What Unsoniq does (findings)
 
@@ -70,7 +83,7 @@ Unsoniq 1.0.4 (`co.uk.animaion.unsoniq`) is a native Swift/SwiftUI arm64 app wit
 - uses the sequence handshake codes 04 (ACK), 05 (Reject), 07 (Alert) and 0D (No Free Sequence);
 - drives the front panel through virtual keypad presses (softkeys, TRACKS-SELECT, MODES, and so on).
 
-The binary is stripped. The Hopper demo could not run REA's Python bridge, and Ghidra and IDA are not installed, so no decompiled code was used. These findings come from the binary's strings plus the published Ensoniq spec. ESQ Multi follows the same protocol but is an independent implementation.
+The binary is stripped. The Hopper demo could not run REA's Python bridge, and Ghidra and IDA are not installed, so no decompiled code was used. These findings come from the binary's strings plus the published Ensoniq spec. ESQ-1 Editor follows the same protocol but is an independent implementation.
 
 ## Protocol reference
 
@@ -105,7 +118,7 @@ Tested against it: startup with cartridge read and backups, live edits, WRITE to
 ## Layout
 
 - `Sources/ESQCore`: SysEx, sequence data, program codec (from sq80-fm1's parameter map), banks, tags, mixer router and automation (no UI).
-- `Sources/ESQMulti`: SwiftUI app and CoreMIDI.
+- `Sources/ESQMulti`: SwiftUI app and CoreMIDI. `VFD.swift` is the display, `PanelModel.swift` its pages and button logic, `PanelView.swift` the front panel.
 - `Sources/ESQSelfTest`: protocol self-test.
 - `Sources/FakeESQ`: virtual ESQ-1 for testing.
 - `Plugin`: the AUv3 extension (built by `build-plugin.sh` with the app's model and views).

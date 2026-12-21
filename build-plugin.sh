@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds the Audio Unit extension and puts it inside "ESQ Multi.app". Needs Xcode.
+# Builds the Audio Unit extension and puts it inside "ESQ-1 Editor.app". Needs Xcode.
 set -e
 cd "$(dirname "$0")"
 OUT=.build/plugin
@@ -16,7 +16,7 @@ $=SWIFTC -parse-as-library -module-name ESQPlugin -I $OUT -L $OUT -lESQCore \
   $APPSRC Plugin/*.swift \
   -framework AudioToolbox -framework AVFoundation -framework CoreAudioKit -framework CoreMIDI -framework SwiftUI -framework AppKit \
   -Xlinker -e -Xlinker _NSExtensionMain -o $OUT/ESQPlugin
-APPEX="ESQ Multi.app/Contents/PlugIns/ESQ Multi AU.appex"
+APPEX="ESQ-1 Editor.app/Contents/PlugIns/ESQ-1 Editor AU.appex"
 rm -rf "$APPEX"; mkdir -p "$APPEX/Contents/MacOS"
 cp $OUT/ESQPlugin "$APPEX/Contents/MacOS/ESQPlugin"
 cp Plugin/Info.plist "$APPEX/Contents/Info.plist"

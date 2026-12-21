@@ -23,7 +23,7 @@ struct BackupEntry: Identifiable, Equatable {
     var isSequence: Bool { kind.hasPrefix("SEQ") }
 }
 
-/// Everything the app keeps on disk, under ~/Library/Application Support/ESQ Multi.
+/// Everything the app keeps on disk, under ~/Library/Application Support/ESQ-1 Editor.
 @MainActor
 final class LibraryStore: ObservableObject {
     @Published var banks: [LibraryBank] = []

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>ESQ Multi AU</string>
-  <key>CFBundleDisplayName</key><string>ESQ Multi AU</string>
+  <key>CFBundleName</key><string>ESQ-1 Editor AU</string>
+  <key>CFBundleDisplayName</key><string>ESQ-1 Editor AU</string>
   <key>CFBundleIdentifier</key><string>local.esqmulti.au</string>
   <key>CFBundleExecutable</key><string>ESQPlugin</string>
   <key>CFBundlePackageType</key><string>XPC!</string>
@@ -21,8 +21,8 @@
           <key>type</key><string>aumi</string>
           <key>subtype</key><string>basc</string>
           <key>manufacturer</key><string>EsqM</string>
-          <key>name</key><string>ESQ Multi: Basic</string>
-          <key>description</key><string>ESQ Multi Basic</string>
+          <key>name</key><string>ESQ-1 Editor: Basic</string>
+          <key>description</key><string>ESQ-1 Editor Basic</string>
           <key>version</key><integer>65536</integer>
           <key>sandboxSafe</key><true/>
           <key>tags</key><array><string>MIDI</string></array>
@@ -31,8 +31,8 @@
           <key>type</key><string>aumi</string>
           <key>subtype</key><string>mult</string>
           <key>manufacturer</key><string>EsqM</string>
-          <key>name</key><string>ESQ Multi: Multi</string>
-          <key>description</key><string>ESQ Multi Multi</string>
+          <key>name</key><string>ESQ-1 Editor: Multi</string>
+          <key>description</key><string>ESQ-1 Editor Multi</string>
           <key>version</key><integer>65536</integer>
           <key>sandboxSafe</key><true/>
           <key>tags</key><array><string>MIDI</string></array>
@@ -41,8 +41,8 @@
           <key>type</key><string>aumi</string>
           <key>subtype</key><string>sat </string>
           <key>manufacturer</key><string>EsqM</string>
-          <key>name</key><string>ESQ Multi: Sat</string>
-          <key>description</key><string>ESQ Multi Sat</string>
+          <key>name</key><string>ESQ-1 Editor: Sat</string>
+          <key>description</key><string>ESQ-1 Editor Sat</string>
           <key>version</key><integer>65536</integer>
           <key>sandboxSafe</key><true/>
           <key>tags</key><array><string>MIDI</string></array>
@@ -51,8 +51,8 @@
           <key>type</key><string>aumu</string>
           <key>subtype</key><string>basc</string>
           <key>manufacturer</key><string>EsqM</string>
-          <key>name</key><string>ESQ Multi: Basic Instr.</string>
-          <key>description</key><string>ESQ Multi Basic Instr.</string>
+          <key>name</key><string>ESQ-1 Editor: Basic Instr.</string>
+          <key>description</key><string>ESQ-1 Editor Basic Instr.</string>
           <key>version</key><integer>65536</integer>
           <key>sandboxSafe</key><true/>
           <key>tags</key><array><string>Synthesizer</string></array>
@@ -61,8 +61,8 @@
           <key>type</key><string>aumu</string>
           <key>subtype</key><string>mult</string>
           <key>manufacturer</key><string>EsqM</string>
-          <key>name</key><string>ESQ Multi: Multi Instr.</string>
-          <key>description</key><string>ESQ Multi Multi Instr.</string>
+          <key>name</key><string>ESQ-1 Editor: Multi Instr.</string>
+          <key>description</key><string>ESQ-1 Editor Multi Instr.</string>
           <key>version</key><integer>65536</integer>
           <key>sandboxSafe</key><true/>
           <key>tags</key><array><string>Synthesizer</string></array>
@@ -71,8 +71,8 @@
           <key>type</key><string>aumu</string>
           <key>subtype</key><string>sat </string>
           <key>manufacturer</key><string>EsqM</string>
-          <key>name</key><string>ESQ Multi: Sat Instr.</string>
-          <key>description</key><string>ESQ Multi Sat Instr.</string>
+          <key>name</key><string>ESQ-1 Editor: Sat Instr.</string>
+          <key>description</key><string>ESQ-1 Editor Sat Instr.</string>
           <key>version</key><integer>65536</integer>
           <key>sandboxSafe</key><true/>
           <key>tags</key><array><string>Synthesizer</string></array>

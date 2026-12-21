@@ -26,17 +26,17 @@ final class MIDIManager {
     var onMessage: (([UInt8], MIDIOrigin) -> Void)?
     var onSetupChanged: (() -> Void)?
 
-    static let bridgeInName = "ESQ Multi BRIDGE In"
-    static let bridgeOutName = "ESQ Multi BRIDGE Out"
+    static let bridgeInName = "ESQ-1 Editor BRIDGE In"
+    static let bridgeOutName = "ESQ-1 Editor BRIDGE Out"
 
     init() {
-        MIDIClientCreateWithBlock("ESQ Multi" as CFString, &client) { [weak self] n in
+        MIDIClientCreateWithBlock("ESQ-1 Editor" as CFString, &client) { [weak self] n in
             if n.pointee.messageID == .msgSetupChanged {
                 DispatchQueue.main.async { self?.onSetupChanged?() }
             }
         }
-        MIDIOutputPortCreate(client, "ESQ Multi Out" as CFString, &outPort)
-        MIDIInputPortCreateWithBlock(client, "ESQ Multi In" as CFString, &inPort) { [weak self] list, src in
+        MIDIOutputPortCreate(client, "ESQ-1 Editor Out" as CFString, &outPort)
+        MIDIInputPortCreateWithBlock(client, "ESQ-1 Editor In" as CFString, &inPort) { [weak self] list, src in
             guard let self else { return }
             let origin = src.map { Unmanaged<OriginBox>.fromOpaque($0).takeUnretainedValue().origin } ?? .esq
             self.handle(list, origin: origin)

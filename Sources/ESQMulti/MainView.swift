@@ -3,10 +3,11 @@ import AppKit
 import ESQCore
 
 enum Page: String, CaseIterable, Identifiable {
-    case library = "Library", editor = "Program", multi = "Multi", setup = "Setup", log = "MIDI Log"
+    case panel = "Panel", library = "Library", editor = "Graphs", multi = "Mixer", setup = "Setup", log = "MIDI Log"
     var id: String { rawValue }
     var icon: String {
         switch self {
+        case .panel: return "pianokeys"
         case .library: return "books.vertical"
         case .editor: return "slider.horizontal.3"
         case .multi: return "square.stack.3d.up"
@@ -20,7 +21,7 @@ enum Page: String, CaseIterable, Identifiable {
 enum Panel {
     static let bg = Color(red: 0.13, green: 0.13, blue: 0.14)
     static let face = Color(red: 0.19, green: 0.19, blue: 0.20)
-    static let vfd = Color(red: 0.35, green: 0.95, blue: 0.85)
+    static let vfd = Color(red: 0.42, green: 0.93, blue: 0.77)
     static let vfdDim = Color(red: 0.15, green: 0.35, blue: 0.33)
     static let accent = Color(red: 0.98, green: 0.80, blue: 0.20)
     static let cream = Color(red: 0.93, green: 0.90, blue: 0.82)
@@ -40,10 +41,13 @@ struct MainView: View {
             .navigationSplitViewColumnWidth(170)
         } detail: {
             VStack(spacing: 0) {
-                DisplayBar()
-                Divider()
+                if ui.page != .panel {
+                    DisplayBar()
+                    Divider()
+                }
                 Group {
                     switch ui.page {
+                    case .panel: PanelView(openSetup: { ui.page = .setup })
                     case .library: LibraryView(onEdit: { ui.page = .editor })
                     case .editor: EditorView()
                     case .multi: MultiView()
@@ -55,6 +59,8 @@ struct MainView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .environmentObject(m.panel)
+        .onChange(of: m.display) { _, v in if m.ready { m.panel.flash(v) } }
     }
 }
 
@@ -116,7 +122,7 @@ struct LogView: View {
 }
 
 final class MainViewUI: ObservableObject {
-    @Published var page : Page = .library
+    @Published var page : Page = .panel
 }
 
 extension View {

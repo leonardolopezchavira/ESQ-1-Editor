@@ -12,7 +12,7 @@ enum Shared {
         return FileManager.default.homeDirectoryForCurrentUser
     }()
 
-    static let root: URL = realHome.appendingPathComponent("Library/Application Support/ESQ Multi", isDirectory: true)
+    static let root: URL = realHome.appendingPathComponent("Library/Application Support/ESQ-1 Editor", isDirectory: true)
     private static var settingsURL: URL { root.appendingPathComponent("shared.json") }
 
     private static func readAll() -> [String: String] {

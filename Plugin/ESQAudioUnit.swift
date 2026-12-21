@@ -34,7 +34,7 @@ final class DirectOut: @unchecked Sendable {
     private let buffer = UnsafeMutableRawPointer.allocate(byteCount: 1024, alignment: 8)
 
     init() {
-        MIDIClientCreateWithBlock("ESQ Multi AU direct" as CFString, &client, nil)
+        MIDIClientCreateWithBlock("ESQ-1 Editor AU direct" as CFString, &client, nil)
         MIDIOutputPortCreate(client, "out" as CFString, &port)
         refresh()
     }
@@ -129,18 +129,18 @@ final class ESQAudioUnit: AUAudioUnit, @unchecked Sendable {
         switch kind {
         case .basic:
             if PluginRegistry.basic != nil {
-                refusal = "Only one ESQ Multi Basic per project. Remove the first one, then reload this one."
+                refusal = "Only one ESQ-1 Editor Basic per project. Remove the first one, then reload this one."
                 return
             }
             PluginRegistry.basic = self
         case .multi:
             if PluginRegistry.multi != nil {
-                refusal = "ESQ Multi is already running in this project. Use ESQ Multi Sat to play more Synths from another track."
+                refusal = "ESQ-1 Editor is already running in this project. Use ESQ-1 Editor Sat to play more Synths from another track."
                 return
             }
             PluginRegistry.multi = self
         case .sat:
-            satStatus = PluginRegistry.multi == nil ? "NEEDS ESQ MULTI (MULTI) IN THIS PROJECT" : "LINKED TO ESQ MULTI"
+            satStatus = PluginRegistry.multi == nil ? "NEEDS ESQ-1 EDITOR (MULTI) IN THIS PROJECT" : "LINKED TO ESQ-1 EDITOR"
             pollTimer = Self.mainTimer(0.05) { [weak self] in self?.poll() }
             return
         }
@@ -159,7 +159,7 @@ final class ESQAudioUnit: AUAudioUnit, @unchecked Sendable {
             let multi = PluginRegistry.multi
             router = multi?.model?.router
             modelReady = multi?.model?.ready == true
-            satStatus = multi == nil ? "NEEDS ESQ MULTI (MULTI) IN THIS PROJECT" : (modelReady ? "LINKED TO ESQ MULTI" : "WAITING FOR ESQ MULTI READY")
+            satStatus = multi == nil ? "NEEDS ESQ-1 EDITOR (MULTI) IN THIS PROJECT" : (modelReady ? "LINKED TO ESQ-1 EDITOR" : "WAITING FOR ESQ-1 EDITOR READY")
             satTargets = Set((0..<9).filter { currentValues[$0] >= 0.5 })
             satBypass = currentValues[9] >= 0.5
             direct?.refresh()

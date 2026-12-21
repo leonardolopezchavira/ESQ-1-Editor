@@ -94,7 +94,7 @@ struct SatView: View {
             }
             Toggle("BYPASS ROUTING: send notes straight to the chosen Synths (no transpose, mute, solo or split)",
                    isOn: Binding(get: { value(9) }, set: { set(9, $0) }))
-            Text("Plays the chosen Synths of the ESQ Multi (Multi) plug-in in this project.").font(.caption).foregroundStyle(.secondary)
+            Text("Plays the chosen Synths of the ESQ-1 Editor (Multi) plug-in in this project.").font(.caption).foregroundStyle(.secondary)
         }
         .padding(16)
         .id(tick)

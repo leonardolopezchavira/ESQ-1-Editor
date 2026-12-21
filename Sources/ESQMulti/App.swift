@@ -9,7 +9,7 @@ struct ESQMultiApp: App {
     init() { NSApplication.shared.setActivationPolicy(.regular) }
 
     var body: some Scene {
-        WindowGroup("ESQ Multi") {
+        WindowGroup("ESQ-1 Editor") {
             MainView()
                 .environmentObject(model)
                 .environmentObject(model.store)

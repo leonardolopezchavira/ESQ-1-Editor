@@ -91,7 +91,7 @@ struct SetupView: View {
     }
 
     func saveWorkspace() {
-        let p = NSSavePanel(); p.nameFieldStringValue = "ESQ Multi.esqworkspace"
+        let p = NSSavePanel(); p.nameFieldStringValue = "ESQ-1 Editor.esqworkspace"
         p.allowedContentTypes = [UTType(filenameExtension: "esqworkspace") ?? .json]
         if p.runModal() == .OK, let u = p.url { m.display = m.saveWorkspace(to: u) ? "WORKSPACE SAVED" : "WORKSPACE NOT SAVED" }
     }
