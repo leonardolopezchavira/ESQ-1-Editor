@@ -122,3 +122,7 @@ Tested against it: startup with cartridge read and backups, live edits, WRITE to
 - `Sources/ESQSelfTest`: protocol self-test.
 - `Sources/FakeESQ`: virtual ESQ-1 for testing.
 - `Plugin`: the AUv3 extension (built by `build-plugin.sh` with the app's model and views).
+
+## License
+
+MIT, see [LICENSE](LICENSE). The program parameter map is ported from [sq80-fm1](https://github.com/leonardolopezchavira/sq80-fm1) (MIT). The sequence layout follows Margus Kliimask's notes (`docs-ESQ1-Sequencer-Format.txt`, no copyright claimed). Ensoniq and ESQ-1 are names of their owners; this project is not affiliated with Ensoniq or with Unsoniq.
