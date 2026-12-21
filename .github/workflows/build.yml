@@ -15,7 +15,7 @@ jobs:
     name: macOS installer
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Use the newest Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -43,7 +43,7 @@ jobs:
       - name: Make the disk image
         run: ./make-dmg.sh "$VERSION"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ESQ-1-Editor-${{ env.VERSION }}-macOS
           path: ESQ-1-Editor-${{ env.VERSION }}.dmg
