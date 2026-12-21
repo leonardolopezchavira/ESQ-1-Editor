@@ -52,6 +52,52 @@ var t2 = setup.tracks; t2[0].program = 99
 tmpl.setTracks(t2)
 check(tmpl.tracks[0].program == 99 && Array(tmpl.bytes.suffix(6)) == [0x10, 0x00, 0x30, 0x00, 0xF3, 0x00], "template patch keeps events")
 
+
+// Program codec.
+var prog = ESQ1Program.initProgram()
+check(prog.trimmedName == "INIT" && prog[.osc(0, .level)] == 63 && prog[.prog(.freq)] == 127, "init program")
+prog[.osc(1, .oct)] = -2; prog[.osc(1, .semi)] = 7
+check(prog[.osc(1, .oct)] == -2 && prog[.osc(1, .semi)] == 7, "osc oct/semi share a byte")
+prog[.env(2, .l1)] = -40
+check(prog[.env(2, .l1)] == -40 && prog.bytes[6 + 20] == UInt8(truncatingIfNeeded: -80), "signed half level")
+prog[.lfo(1, .mod)] = 13
+check(prog[.lfo(1, .mod)] == 13, "LFO mod source split over two bytes")
+prog[.prog(.fdepth1)] = -20; prog[.prog(.vc)] = 1
+check(prog[.prog(.fdepth1)] == -20 && prog[.prog(.vc)] == 1, "filter depth keeps VC bit")
+prog[.prog(.glide)] = 50
+prog.tag = .lead
+check(prog.tag == .lead && prog[.prog(.glide)] == 50 && prog[.prog(.res)] == 0, "tag bits leave GLIDE/RES alone")
+var prog2 = prog; prog2.tag = .pad
+check(prog.soundEquals(prog2) && prog != prog2, "soundEquals ignores tag")
+prog.name = "piano1x"
+check(prog.name == "PIANO1", "name upper-cased, 6 chars")
+let bank = ESQ1Bank(name: "TEST", programs: [prog, prog2])
+let bankSyx = bank.allProgramDump(channel: 1)
+check(bankSyx.count == 5 + 40 * 204 + 1, "all program dump size \(bankSyx.count)")
+let back = SyxFile.programs(in: bankSyx)
+check(back.count == 40 && back[0] == prog && back[1].tag == .pad, "bank .syx round trip")
+check(SyxFile.programs(in: SyxFile.singleProgram(prog, channel: 1)) == [prog], "single program round trip")
+
+// Multi router.
+var ms = MultiSetupV2.default()
+for i in 0..<9 { ms.synths[i].mute = false }
+ms.synths[0].splitHigh = 59
+ms.synths[1].splitLow = 60; ms.synths[1].transpose = 12
+for i in 2..<9 { ms.synths[i].mute = true }
+let router = MultiRouter(setup: ms)
+check(router.route([0x90, 48, 100]) == [[0x90, 48, 100]], "low note -> synth 1")
+check(router.route([0x90, 64, 90]) == [[0x91, 76, 90]], "high note -> synth 2 transposed")
+check(router.route([0x80, 64, 0]) == [[0x81, 76, 0]], "note off follows the note on")
+check(router.route([0x90, 48, 0]) == [[0x80, 48, 0]], "velocity-0 note off")
+check(router.route([0xB0, 1, 64]) == [[0xB0, 1, 64], [0xB1, 1, 64]], "mod wheel to X synths")
+check(router.route([0x93, 60, 100]) == [[0x93, 60, 100]], "other channels pass through")
+router.setup.solo = 1
+check(router.route([0x90, 40, 100]) == [], "solo synth 2: low note silent")
+check(MultiAutomation.action(for: [0xB2, 116, 75]) == .transpose(2, 12), "CC116 transpose")
+check(MultiAutomation.action(for: [0xB5, 119, 37]) == .switchSetup(37), "CC119 setup switch")
+check(MultiAutomation.action(for: [0xB0, 114, 0]) == .solo(nil), "CC114 solo off")
+check(ms.trackSetups.map(\.channel) == Array(2...9), "tracks on channels 2-9")
+
 print("\nExample upload for the default setup (ch1):")
 print("ALERT: " + hex(ESQ1.oneSequenceDumpAlert(size: seq.bytes.count, channel: 1)))
 print("DUMP : " + hex(dump))
