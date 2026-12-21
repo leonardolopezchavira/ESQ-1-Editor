@@ -37,8 +37,7 @@ final class LibraryStore: ObservableObject {
     var backupDir: URL { root.appendingPathComponent("Backups", isDirectory: true) }
 
     init() {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        root = base.appendingPathComponent("ESQ Multi", isDirectory: true)
+        root = Shared.root
         try? FileManager.default.createDirectory(at: backupDir, withIntermediateDirectories: true)
         load()
     }

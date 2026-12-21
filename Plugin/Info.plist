@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>ESQ Multi AU</string>
+  <key>CFBundleDisplayName</key><string>ESQ Multi AU</string>
+  <key>CFBundleIdentifier</key><string>local.esqmulti.au</string>
+  <key>CFBundleExecutable</key><string>ESQPlugin</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSExtension</key>
+  <dict>
+    <key>NSExtensionPointIdentifier</key><string>com.apple.AudioUnit-UI</string>
+    <key>NSExtensionPrincipalClass</key><string>ESQPlugin.AudioUnitViewController</string>
+    <key>NSExtensionAttributes</key>
+    <dict>
+      <key>AudioComponents</key>
+      <array>
+        <dict>
+          <key>type</key><string>aumi</string>
+          <key>subtype</key><string>basc</string>
+          <key>manufacturer</key><string>EsqM</string>
+          <key>name</key><string>ESQ Multi: Basic</string>
+          <key>description</key><string>ESQ Multi Basic</string>
+          <key>version</key><integer>65536</integer>
+          <key>sandboxSafe</key><true/>
+          <key>tags</key><array><string>MIDI</string></array>
+        </dict>
+        <dict>
+          <key>type</key><string>aumi</string>
+          <key>subtype</key><string>mult</string>
+          <key>manufacturer</key><string>EsqM</string>
+          <key>name</key><string>ESQ Multi: Multi</string>
+          <key>description</key><string>ESQ Multi Multi</string>
+          <key>version</key><integer>65536</integer>
+          <key>sandboxSafe</key><true/>
+          <key>tags</key><array><string>MIDI</string></array>
+        </dict>
+        <dict>
+          <key>type</key><string>aumi</string>
+          <key>subtype</key><string>sat </string>
+          <key>manufacturer</key><string>EsqM</string>
+          <key>name</key><string>ESQ Multi: Sat</string>
+          <key>description</key><string>ESQ Multi Sat</string>
+          <key>version</key><integer>65536</integer>
+          <key>sandboxSafe</key><true/>
+          <key>tags</key><array><string>MIDI</string></array>
+        </dict>
+        <dict>
+          <key>type</key><string>aumu</string>
+          <key>subtype</key><string>basc</string>
+          <key>manufacturer</key><string>EsqM</string>
+          <key>name</key><string>ESQ Multi: Basic Instr.</string>
+          <key>description</key><string>ESQ Multi Basic Instr.</string>
+          <key>version</key><integer>65536</integer>
+          <key>sandboxSafe</key><true/>
+          <key>tags</key><array><string>Synthesizer</string></array>
+        </dict>
+        <dict>
+          <key>type</key><string>aumu</string>
+          <key>subtype</key><string>mult</string>
+          <key>manufacturer</key><string>EsqM</string>
+          <key>name</key><string>ESQ Multi: Multi Instr.</string>
+          <key>description</key><string>ESQ Multi Multi Instr.</string>
+          <key>version</key><integer>65536</integer>
+          <key>sandboxSafe</key><true/>
+          <key>tags</key><array><string>Synthesizer</string></array>
+        </dict>
+        <dict>
+          <key>type</key><string>aumu</string>
+          <key>subtype</key><string>sat </string>
+          <key>manufacturer</key><string>EsqM</string>
+          <key>name</key><string>ESQ Multi: Sat Instr.</string>
+          <key>description</key><string>ESQ Multi Sat Instr.</string>
+          <key>version</key><integer>65536</integer>
+          <key>sandboxSafe</key><true/>
+          <key>tags</key><array><string>Synthesizer</string></array>
+        </dict>
+      </array>
+    </dict>
+  </dict>
+</dict></plist>

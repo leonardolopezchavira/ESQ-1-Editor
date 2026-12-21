@@ -60,18 +60,39 @@ public struct MultiSetupStore: Codable, Equatable {
 
 /// Routes the mixer input (keyboard or DAW on the mixer channel) to the nine Synths,
 /// applying split, transpose, mute/solo and X. Messages on other channels pass through.
-public final class MultiRouter {
-    public var setup: MultiSetupV2
+public final class MultiRouter: @unchecked Sendable {
+    /// Setup and note state are guarded by a lock: a plug-in routes on its render thread.
+    private let lock = NSLock()
+    private var _setup: MultiSetupV2
+    public var setup: MultiSetupV2 {
+        get { lock.lock(); defer { lock.unlock() }; return _setup }
+        set { lock.lock(); _setup = newValue; lock.unlock() }
+    }
     public var mixerChannel: Int = 1     // 1-based input channel that feeds the mixer
     public var passThroughOtherChannels = true
 
     /// Sounding notes: input note -> [(output channel, output note)]
     private var active: [Int: [(Int, Int)]] = [:]
 
-    public init(setup: MultiSetupV2) { self.setup = setup }
+    public init(setup: MultiSetupV2) { self._setup = setup }
 
     /// Returns the MIDI messages to send for one incoming channel message.
     public func route(_ msg: [UInt8]) -> [[UInt8]] {
+        lock.lock(); defer { lock.unlock() }
+        return routeLocked(msg, targets: nil, bypass: false)
+    }
+
+    /// For a satellite track: sends its notes to the chosen Synths only. With `bypass`,
+    /// notes go straight to those channels, skipping transpose, mute, solo and split.
+    public func route(_ msg: [UInt8], toSynths targets: Set<Int>, bypass: Bool) -> [[UInt8]] {
+        lock.lock(); defer { lock.unlock() }
+        guard let status = msg.first, status & 0x80 != 0, status < 0xF0 else { return [msg] }
+        var m = msg; m[0] = (status & 0xF0) | UInt8(mixerChannel - 1)   // treat as mixer input
+        return routeLocked(m, targets: targets, bypass: bypass, key: Int(status & 0x0F) << 8)
+    }
+
+    private func routeLocked(_ msg: [UInt8], targets: Set<Int>?, bypass: Bool, key: Int = 0) -> [[UInt8]] {
+        let setup = _setup
         guard let status = msg.first, status & 0x80 != 0, status < 0xF0 else { return [msg] }
         let kind = status & 0xF0
         let ch = Int(status & 0x0F) + 1
@@ -82,8 +103,8 @@ public final class MultiRouter {
             let note = Int(msg[1])
             var outs = [(Int, Int)]()
             var result = [[UInt8]]()
-            for i in 0..<9 where setup.isAudible(i) && setup.synths[i].contains(note) {
-                let n = note + setup.synths[i].transpose
+            for i in 0..<9 where (targets?.contains(i) ?? true) && (bypass || (setup.isAudible(i) && setup.synths[i].contains(note))) {
+                let n = note + (bypass ? 0 : setup.synths[i].transpose)
                 guard (0...127).contains(n) else { continue }
                 let c = MultiSetupV2.channel(ofSynth: i)
                 outs.append((c, n))
@@ -91,19 +112,19 @@ public final class MultiRouter {
             }
             // a retriggered key first releases what it played before
             var pre = [[UInt8]]()
-            if let old = active[note] { pre = old.map { [0x80 | UInt8($0.0 - 1), UInt8($0.1), 0] } }
-            active[note] = outs
+            if let old = active[key | note] { pre = old.map { [0x80 | UInt8($0.0 - 1), UInt8($0.1), 0] } }
+            active[key | note] = outs
             return pre + result
         case 0x80, 0x90:
             let note = Int(msg[1])
-            guard let outs = active.removeValue(forKey: note) else { return [] }
+            guard let outs = active.removeValue(forKey: key | note) else { return [] }
             return outs.map { [0x80 | UInt8($0.0 - 1), UInt8($0.1), msg.count > 2 ? msg[2] : 0] }
         case 0xB0 where msg.count >= 3 && msg[1] == 123:   // all notes off
             active.removeAll()
             return (0..<9).map { [0xB0 | UInt8($0), 123, 0] }
         case 0xB0, 0xE0, 0xD0, 0xA0:
             // controllers, bend and pressure go to every audible Synth with X on
-            return (0..<9).filter { setup.synths[$0].x && setup.isAudible($0) }.map { i in
+            return (0..<9).filter { (targets?.contains($0) ?? true) && setup.synths[$0].x && (bypass || setup.isAudible($0)) }.map { i in
                 var m = msg; m[0] = kind | UInt8(i); return m
             }
         case 0xC0:
@@ -115,7 +136,7 @@ public final class MultiRouter {
 
     /// Note-offs for everything that is sounding (used before a setup change).
     public func releaseAll() -> [[UInt8]] {
-        defer { active.removeAll() }
+        lock.lock(); defer { active.removeAll(); lock.unlock() }
         return active.values.flatMap { $0.map { [0x80 | UInt8($0.0 - 1), UInt8($0.1), 0] } }
     }
 }

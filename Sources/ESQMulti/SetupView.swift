@@ -11,9 +11,13 @@ struct SetupView: View {
     var body: some View {
         Form {
             Section("Mode") {
+                if m.host.isPlugin {
+                    Text("Mode: \(m.runningMode.rawValue), set by the plug-in you inserted. To change it, replace the plug-in.")
+                } else {
                 Picker("Mode at next start", selection: $m.modeRaw) {
-                    Text("BASIC: program editor and librarian; sequencer untouched").tag(AppMode.basic.rawValue)
-                    Text("MULTI: 9 Synths on channels 1-9, uses SEQ \(m.seqSlot)").tag(AppMode.multi.rawValue)
+                        Text("BASIC: program editor and librarian; sequencer untouched").tag(AppMode.basic.rawValue)
+                        Text("MULTI: 9 Synths on channels 1-9, uses SEQ \(m.seqSlot)").tag(AppMode.multi.rawValue)
+                    }
                 }
                 HStack {
                     Text("Running: \(m.runningMode.rawValue)")
@@ -40,9 +44,9 @@ struct SetupView: View {
                 Stepper("Basic mode channel: \(m.basicChannel)", value: $m.basicChannel, in: 1...16)
                 Stepper("Mixer input channel: \(m.mixerChannel)", value: $m.mixerChannel, in: 1...16)
                 Toggle("ESQ-1 keyboard plays the mixer (Multi)", isOn: $m.keyboardFeedsMixer)
-                Toggle("MIDI BRIDGE (virtual ports “\(MIDIManager.bridgeInName)” / “\(MIDIManager.bridgeOutName)”)", isOn: $m.bridgeEnabled)
+                if !m.host.isPlugin { Toggle("MIDI BRIDGE (virtual ports “\(MIDIManager.bridgeInName)” / “\(MIDIManager.bridgeOutName)”)", isOn: $m.bridgeEnabled)
                 Text("With the Bridge on, the ESQ-1 keyboard goes to the DAW on Bridge Out, and the DAW sends it back on Bridge In. Notes on the mixer channel go through the mixer; channels 2-9 reach a Synth directly; CC 7 and 113-119 automate the mixer.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary) }
                 Button("Refresh ports") { d.refreshPorts() }
             }
             Section("Startup") {

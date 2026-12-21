@@ -18,6 +18,13 @@ enum ProgramRef: Hashable {
     var isHardware: Bool { if case .hardware = self { return true }; return false }
 }
 
+/// Where the model runs: the app, or one of the plug-ins.
+enum Host: Equatable {
+    case standalone
+    case plugin(AppMode, instrument: Bool)
+    var isPlugin: Bool { self != .standalone }
+}
+
 enum Clip { case program(ESQ1Program), bank([ESQ1Program], String) }
 
 @MainActor
@@ -29,7 +36,7 @@ final class AppModel: ObservableObject {
     @AppStorage("mode") var modeRaw = AppMode.basic.rawValue
     @AppStorage("cartridgeDump") var cartridgeDump = false
     @AppStorage("backupSeq") var backupSeq = true
-    @AppStorage("retentionDays") var retentionDays = 0
+    @AppStorage("retentionDays") var retentionDays = 0 { didSet { Shared.set("retentionDays", "\(retentionDays)") } }
     @AppStorage("bridgeEnabled") var bridgeEnabled = false { didSet { device.midi.setBridge(bridgeEnabled); device.refreshPorts() } }
     @AppStorage("hiResFilter") var hiResFilter = false
     @AppStorage("hiddenWaves") var hiddenWaves = false
@@ -39,7 +46,17 @@ final class AppModel: ObservableObject {
     @AppStorage("cartSettle") var cartSettle = 0.25
     @AppStorage("basicChannel") var basicChannel = 1
 
-    var mode: AppMode { AppMode(rawValue: modeRaw) ?? .basic }
+    var mode: AppMode {
+        if case .plugin(let m, _) = host { return m }
+        return AppMode(rawValue: modeRaw) ?? .basic
+    }
+    let host: Host
+    let lock = EditorLock()
+    /// Plug-in hooks: called when the mixer or the Basic program changes, so parameters follow.
+    var onMultiChanged: (() -> Void)?
+    var onProgramChanged: ((Int) -> Void)?
+    /// A saved project state waiting for READY.
+    private var pendingState: PluginState?
     @Published var runningMode: AppMode = .basic
 
     // Device state
@@ -75,7 +92,9 @@ final class AppModel: ObservableObject {
     @Published var template: ESQ1SequenceData? = UserDefaults.standard.data(forKey: "seqTemplate").map { ESQ1SequenceData(bytes: [UInt8]($0)) }
     @Published var lastNoteFromESQ: Int?
 
-    init() {
+    init(host: Host = .standalone) {
+        self.host = host
+        if host.isPlugin { keyboardFeedsMixer = false; bridgeEnabled = false }
         device.midi.setBridge(bridgeEnabled)
         device.refreshPorts()
         device.onMessage = { [weak self] m, o in self?.incoming(m, origin: o) }
@@ -92,7 +111,11 @@ final class AppModel: ObservableObject {
         ready = false
         device.channel = runningMode == .multi ? 1 : basicChannel
         router.mixerChannel = mixerChannel
-        store.applyRetention(days: retentionDays)
+        store.applyRetention(days: Int(Shared.get("retentionDays") ?? "") ?? retentionDays)
+        while let other = lock.acquire() {
+            display = other
+            await device.sleep(2)
+        }
         while true {
             if device.sources.isEmpty || device.destinations.isEmpty { display = "PLEASE CONNECT MIDI INTERFACE TO MAC" }
             else if !device.portsChosen { display = "PLEASE CHOOSE MIDI PORTS IN SETUP" }
@@ -108,8 +131,9 @@ final class AppModel: ObservableObject {
         device.info("ESQ-1 answered on channel \(device.channel).")
         await readBanks()
         if runningMode == .multi { await multiStartup() }
-        display = "UNSONIQ READY".replacingOccurrences(of: "UNSONIQ", with: "ESQ MULTI")
+        display = "ESQ MULTI READY"
         ready = true
+        if let st = pendingState { pendingState = nil; apply(st) }
     }
 
     func restart() { Task { await startup() } }
@@ -156,6 +180,7 @@ final class AppModel: ObservableObject {
             // panel program change on the base channel: the ESQ-1 reporting its own change
             if st & 0xF0 == 0xC0, Int(st & 0x0F) + 1 == device.channel, m.count >= 2 {
                 currentHardwareProgram = Int(m[1])
+                onProgramChanged?(Int(m[1]))
                 if runningMode == .multi { multiEdit.synths[selectedSynth == 0 ? 0 : 0].program = Int(m[1]); markMultiEdited() }
                 if let p = hardwareProgram(Int(m[1])) { edit = p; editOriginal = p; editOrigin = .hardware(group: Int(m[1]) / 40, index: Int(m[1]) % 40) }
                 return
@@ -211,6 +236,7 @@ final class AppModel: ObservableObject {
         if case .hardware(let g, let i) = r {
             device.programChange(g * 40 + i)
             currentHardwareProgram = g * 40 + i
+            onProgramChanged?(g * 40 + i)
         } else {
             device.sendEditBuffer(p)
         }
@@ -331,12 +357,15 @@ final class AppModel: ObservableObject {
         multiIndex = i
         multiEdit = store.multi.slots[i]
         multiEdited = false; multiComparing = false
+        router.setup = multiEdit
+        onMultiChanged?()
         Task { await applyMultiAll() }
     }
 
     func markMultiEdited() {
         multiEdited = true; multiComparing = false
         router.setup = multiEdit
+        onMultiChanged?()
     }
 
     func toggleMultiCompare() {
@@ -465,5 +494,53 @@ final class AppModel: ObservableObject {
         if let eb = w.editBuffer { edit = eb; editOriginal = eb; device.sendEditBuffer(eb) }
         multiEdit = store.multi.slots[multiIndex]
         return true
+    }
+}
+
+// MARK: Plug-in project state
+
+struct PluginState: Codable {
+    var edit: [UInt8]
+    var editOriginal: [UInt8]
+    var currentProgram: Int?
+    var multiIndex: Int
+    var multiEdit: MultiSetupV2
+    var multiEdited: Bool
+    var settings: [String: String]
+}
+
+extension AppModel {
+    /// Everything a DAW project keeps, including an unsaved edit.
+    func pluginState() -> Data? {
+        let st = PluginState(edit: edit.bytes, editOriginal: editOriginal.bytes, currentProgram: currentHardwareProgram,
+                             multiIndex: multiIndex, multiEdit: multiEdit, multiEdited: multiEdited,
+                             settings: settingsDict().filter { ["cartridgeDump", "hiResFilter", "hiddenWaves", "backupSeq", "seqSlot", "basicChannel"].contains($0.key) })
+        return try? JSONEncoder().encode(st)
+    }
+
+    func restorePluginState(_ d: Data) {
+        guard let st = try? JSONDecoder().decode(PluginState.self, from: d) else { return }
+        if ready { apply(st) } else { pendingState = st }
+    }
+
+    fileprivate func apply(_ st: PluginState) {
+        applySettings(st.settings)
+        edit = ESQ1Program(bytes: st.edit); editOriginal = ESQ1Program(bytes: st.editOriginal)
+        multiIndex = st.multiIndex; multiEdit = st.multiEdit; multiEdited = st.multiEdited
+        router.setup = multiEdit
+        onMultiChanged?()
+        if runningMode == .multi {
+            Task { await applyMultiAll() }
+        } else if let p = st.currentProgram, edit.soundEquals(hardwareProgram(p) ?? edit) {
+            device.programChange(p); currentHardwareProgram = p; onProgramChanged?(p)
+        } else {
+            device.sendEditBuffer(edit)
+        }
+    }
+
+    /// Basic plug-in "Program" parameter.
+    func selectHardwareProgram(_ p: Int) {
+        guard ready, (0..<120).contains(p), currentHardwareProgram != p else { return }
+        audition(.hardware(group: p / 40, index: p % 40))
     }
 }

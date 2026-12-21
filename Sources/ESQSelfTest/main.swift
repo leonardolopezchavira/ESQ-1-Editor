@@ -91,6 +91,10 @@ check(router.route([0x80, 64, 0]) == [[0x81, 76, 0]], "note off follows the note
 check(router.route([0x90, 48, 0]) == [[0x80, 48, 0]], "velocity-0 note off")
 check(router.route([0xB0, 1, 64]) == [[0xB0, 1, 64], [0xB1, 1, 64]], "mod wheel to X synths")
 check(router.route([0x93, 60, 100]) == [[0x93, 60, 100]], "other channels pass through")
+check(router.route([0x95, 40, 100], toSynths: [1, 4], bypass: true) == [[0x91, 40, 100], [0x94, 40, 100]], "sat bypass: straight to synths 2 and 5")
+check(router.route([0x85, 40, 0], toSynths: [1, 4], bypass: true) == [[0x81, 40, 0], [0x84, 40, 0]], "sat bypass note off")
+check(router.route([0x95, 40, 100], toSynths: [1], bypass: false) == [], "sat through mixer: split keeps low note off synth 2")
+check(router.route([0x95, 70, 100], toSynths: [1], bypass: false) == [[0x91, 82, 100]], "sat through mixer: transposed")
 router.setup.solo = 1
 check(router.route([0x90, 40, 100]) == [], "solo synth 2: low note silent")
 check(MultiAutomation.action(for: [0xB2, 116, 75]) == .transpose(2, 12), "CC116 transpose")

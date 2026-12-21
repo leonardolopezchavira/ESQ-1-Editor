@@ -4,14 +4,14 @@ A Mac app for the Ensoniq ESQ-1 (and SQ-80) that recreates Unsoniq: a librarian 
 
 ## Build and run
 
-Needs only the Xcode Command Line Tools (no Xcode).
+The app needs only the Xcode Command Line Tools. With Xcode installed, the same script also builds the Audio Unit plug-ins into the app.
 
 ```bash
 ./build-app.sh
 open "ESQ Multi.app"
 ```
 
-`build-app.sh` runs the self-test first, then builds `ESQ Multi.app` in this folder.
+`build-app.sh` runs the self-test first, then builds `ESQ Multi.app` in this folder (and `build-plugin.sh` for the plug-ins).
 
 On the ESQ-1 MIDI page set **ENABLE = KEYS+CT+PC+SS+SX**. Pick the MIDI ports in **Setup**.
 
@@ -40,6 +40,24 @@ Like Unsoniq, the app waits for MIDI and the ESQ-1, then reads the Internal bank
 - **Hidden Waves:** offers waves 32-74; rename them.
 - **Backup retention:** deletes old backups and always keeps the newest of each kind.
 - **Workspace save/open:** library, backups, setups, edit buffer, settings and folders in one file.
+
+## Audio Unit plug-ins
+
+Open `ESQ Multi.app` once after building so macOS registers the plug-ins. There are six AUv3 plug-ins (manufacturer "ESQ Multi"):
+
+- MIDI effects: **ESQ Multi: Basic**, **ESQ Multi: Multi**, **ESQ Multi: Sat**. Put one in the MIDI FX slot of a track with Logic's External Instrument, whose MIDI Destination is the ESQ-1 and whose Input is the audio input the ESQ-1 returns on.
+- Instruments for hosts without MIDI effects: **Basic Instr.**, **Multi Instr.**, **Sat Instr.** These send straight to the ESQ-1 port chosen in Setup and output silence; hear the ESQ-1 on an audio input (Logic's I/O plug-in or an audio track).
+
+What they do:
+
+- The plug-in window is the full app (library, editor, mixer, setup). The mode comes from the plug-in you insert.
+- **Basic:** notes pass through. Parameters: Program (0-119) and Volume (CC 7). Program Change from the track also selects a program. One per project.
+- **Multi:** the track's notes go through the 9-Synth mixer. Automation lanes: Synth 1-9 Volume, Mute, Transpose, Split Lo, Split Hi and eXpression, plus Multi Set and Solo. CC 7, CC 113-119 and Program Change on channels 1-9 from the track work as in the app. One per project.
+- **Sat:** nine Synth buttons and BYPASS ROUTING. Its track plays the chosen Synths of the Multi plug-in in the same project, through the mixer or straight to their channels.
+- The project keeps the whole state, including an unsaved edit and the current Multi setup. Host values sent before READY are ignored; tracks stay silent until READY.
+- The app and the plug-ins share the library, backups, MIDI ports and backup retention (in `~/Library/Application Support/ESQ Multi`). Only one of them drives the ESQ-1 at a time: the other shows PLUGIN ACTIVE or STANDALONE ACTIVE and continues a few seconds after the first one closes.
+
+Tested with `auval` (all six pass) and a small AU host against the fake ESQ-1: Multi startup and SEQ 25 upload, automation, split and transpose routing, Program Change re-upload, Sat through Multi, Basic Instr. sending to the ESQ-1 port, project state, the plug-in window and the app/plug-in lock. Not yet tried inside Logic or MainStage. Sat finds Multi only when the host runs both in the same plug-in process; if it says NEEDS ESQ MULTI while Multi is loaded, the host keeps them apart.
 
 ## What Unsoniq does (findings)
 
@@ -90,3 +108,4 @@ Tested against it: startup with cartridge read and backups, live edits, WRITE to
 - `Sources/ESQMulti`: SwiftUI app and CoreMIDI.
 - `Sources/ESQSelfTest`: protocol self-test.
 - `Sources/FakeESQ`: virtual ESQ-1 for testing.
+- `Plugin`: the AUv3 extension (built by `build-plugin.sh` with the app's model and views).

@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds "ESQ Multi.app" next to this script. Needs only the Xcode Command Line Tools.
+# Builds "ESQ Multi.app" next to this script. The app needs only the Command Line Tools; the AU plug-ins need Xcode.
 set -e
 cd "$(dirname "$0")"
 swift run -c release ESQSelfTest
@@ -25,5 +25,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
 </dict></plist>
 PLIST
+# Audio Unit plug-ins (need Xcode; skipped with only the Command Line Tools)
+if xcodebuild -version >/dev/null 2>&1; then ./build-plugin.sh; else echo "Xcode not found: skipping the AU plug-ins"; fi
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
 echo "Built $(pwd)/$APP"

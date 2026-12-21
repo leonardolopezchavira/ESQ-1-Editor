@@ -16,9 +16,9 @@ final class ESQDevice: ObservableObject {
 
     @Published var sources: [MIDIEndpointInfo] = []
     @Published var destinations: [MIDIEndpointInfo] = []
-    @Published var inName: String = UserDefaults.standard.string(forKey: "esqInName") ?? "" { didSet { UserDefaults.standard.set(inName, forKey: "esqInName"); connect() } }
-    @Published var outName: String = UserDefaults.standard.string(forKey: "esqOutName") ?? "" { didSet { UserDefaults.standard.set(outName, forKey: "esqOutName") } }
-    @Published var controllerName: String = UserDefaults.standard.string(forKey: "ctlInName") ?? "" { didSet { UserDefaults.standard.set(controllerName, forKey: "ctlInName"); connect() } }
+    @Published var inName: String = Shared.get("esqInName") ?? "" { didSet { Shared.set("esqInName", inName); connect() } }
+    @Published var outName: String = Shared.get("esqOutName") ?? "" { didSet { Shared.set("esqOutName", outName) } }
+    @Published var controllerName: String = Shared.get("ctlInName") ?? "" { didSet { Shared.set("ctlInName", controllerName); connect() } }
     @Published var log: [LogLine] = []
     @Published var verboseLog = false
 
