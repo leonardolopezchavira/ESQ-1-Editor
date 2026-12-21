@@ -1,2 +1,4 @@
 .build/
 .DS_Store
+*.app/
+docs-ESQ1-SysEx-Spec-v2.0.pdf
