@@ -1,8 +1,6 @@
 # ESQ Multi
 
-A small Mac app that turns an Ensoniq ESQ-1 (or SQ-80) into a 9-part multitimbral synth, recreating Unsoniq's "Multi" feature.
-
-It builds a sequence whose 8 track headers each hold a program, a MIDI channel, a status and a volume, uploads it to the ESQ-1 over SysEx, selects it, and sets the keyboard program on the base channel. With **MIDI MODE = MULTI** on the ESQ-1, each track's channel plays that track's program, and the base channel plays the keyboard program. That makes 9 programs at once (channels 1-9 by default).
+A Mac app for the Ensoniq ESQ-1 (and SQ-80) that recreates Unsoniq: a librarian and program editor (Basic mode), and a 9-part multitimbral mixer (Multi mode).
 
 ## Build and run
 
@@ -13,24 +11,35 @@ Needs only the Xcode Command Line Tools (no Xcode).
 open "ESQ Multi.app"
 ```
 
-`build-app.sh` runs the protocol self-test first, then builds `ESQ Multi.app` in this folder.
+`build-app.sh` runs the self-test first, then builds `ESQ Multi.app` in this folder.
 
-## Using it with the ESQ-1
+On the ESQ-1 MIDI page set **ENABLE = KEYS+CT+PC+SS+SX**. Pick the MIDI ports in **Setup**.
 
-1. On the ESQ-1 MIDI page, set **ENABLE = KEYS+CT+PC+SS+SX**, **MODE = MULTI**, and note the base channel (default 1).
-2. In the app, pick your MIDI interface for "From ESQ-1" and "To ESQ-1". Set the base channel to match.
-3. Pick a program, channel, status (LOCAL plays the ESQ-1 voices) and volume for each of the 8 tracks, plus the keyboard (9th) program.
-4. Click **Send to ESQ-1**. The app:
-   - presses STOP then SEQ on the virtual keypad (optional);
-   - sends a One Sequence Dump Alert, waits for Accept, Reject or No Free Sequence;
-   - sends the One Sequence Dump;
-   - sends MIDI Song Select to choose that sequence (optional);
-   - sends a Program Change for the keyboard program on the base channel (optional).
-5. Play your DAW or controller on channels 1-9.
+## Startup
 
-**Recommended first step:** on the ESQ-1, create an empty 1-bar sequence, select it, and click **Grab template from ESQ-1**. Later uploads reuse that real sequence and only patch its 8 track headers, so the sequence encoding is exactly what your ESQ-1 produced. Without a template, the app sends a fresh empty sequence it builds from the documented format.
+Like Unsoniq, the app waits for MIDI and the ESQ-1, then reads the Internal bank and backs it up to `~/Library/Application Support/ESQ Multi/Backups`. With **CARTRIDGE DUMP** on, it also reads Cart A and Cart B one program at a time (keypad CART, BANK, soft key, then a current program request) and backs them up. In Multi mode it backs up SEQ 25 and SEQ 30 first (**BACKUP SEQ**).
 
-Other buttons: **Read program names** (reads the 40 Internal programs), the ▶︎ buttons (play a test note on that channel), **All notes off**, `.syx` export/import, and saved setups (stored on this Mac, exportable as JSON).
+## Basic mode
+
+- **Library:** BANKS (Internal, carts, your own library banks), TAGS (BASS, FX, KEYS, LEAD, PAD, PERC, WIND, stored in the spare program bits the way Unsoniq does), FOLDERS (folders of `.syx` files, read-only) and BACKUPS (program or sequence backups). Click a program to hear it, double-click to edit, arrow keys step through it. Right-click for copy, paste, tag, write and export. The Bank menu has new bank, `.syx` import/export, copy/paste whole bank and write a bank to Internal.
+- **Program editor:** every parameter, on ESQ-1 style pages (ENV1-4, LFO1-3, OSC1-3, DCA1-3, DCA4, FILTER, MODES, SPLIT/LAYER). The envelope, filter and LFO pages have a graph; drag the yellow handles. Edits play live on the ESQ-1 through its edit buffer. **COMPARE** toggles between the edit and the original. **WRITE** stores the program in Internal (with a backup first), a cartridge, or a library bank.
+
+## Multi mode
+
+- 9 Synths on channels 1-9. Synth 1 is the ESQ-1's own program; Synths 2-9 are the 8 tracks of a sequence the app uploads to SEQ 25, with each track set to LOCAL on channels 2-9.
+- Mixer per Synth: level (CC 7), mute (M), exclusive solo (S), X (mod wheel, pedal and bend reach it), transpose, and key range. **SPLIT MAP** shows and drags the key ranges, and can take the last key you played on the ESQ-1.
+- Notes on the mixer channel (default 1) go to every audible Synth in range, transposed. Channels 2-9 reach their Synth directly.
+- 120 setups in banks A1-C4. Edits show `*C*`; **COMPARE** plays the stored setup; **WRITE** saves.
+- Automation on any input: CC 7 level, CC 113 X, CC 114 solo, CC 115 mute, CC 116 transpose (63 = 0), CC 117/118 key range low/high, CC 119 setup switch, Program Change on channels 1-9 sets that Synth's program.
+- **Sequence template (Setup):** make an empty 1-bar sequence on the ESQ-1, select it and click **Grab from ESQ-1**. Uploads then reuse that exact sequence and only change the 8 track headers. Without it, the app builds a fresh empty sequence from the documented format.
+
+## Setup page extras
+
+- **MIDI BRIDGE:** virtual ports "ESQ Multi BRIDGE In/Out" for a DAW. The ESQ-1 keyboard goes out on Bridge Out; what the DAW sends back on Bridge In goes through the mixer.
+- **Hi-Res Filter:** resonance 0-63 using the hidden sixth bit.
+- **Hidden Waves:** offers waves 32-74; rename them.
+- **Backup retention:** deletes old backups and always keeps the newest of each kind.
+- **Workspace save/open:** library, backups, setups, edit buffer, settings and folders in one file.
 
 ## What Unsoniq does (findings)
 
@@ -58,9 +67,12 @@ Sequence data layout (Margus Kliimask, 2005): 9-byte header (length, bars, seq#-
 
 ## Not yet verified on real hardware
 
-- The exact encoding of a fresh empty sequence (use **Grab template** to avoid this risk).
-- Whether a received sequence lands in the slot written in its header or in the first free slot. If Song Select picks the wrong one, select the sequence by hand on the ESQ-1.
-- Whether empty tracks need the "in use" bit set to answer in MULTI mode. There is a checkbox for each track.
+- The exact encoding of a fresh empty sequence (use the sequence template to avoid this risk).
+- Whether a received sequence lands in SEQ 25 or in the first free slot. If Song Select picks the wrong one, select it by hand.
+- Whether the ESQ-1 honours CC 7 per track channel in MULTI mode.
+- The cartridge read: it relies on the ESQ-1 answering a current program request right after a soft key press. Raise "Cartridge read settle time" if programs come back wrong.
+- Writing to a cartridge uses the keypad WRITE sequence and checks the result; if the check fails, cartridge writing is turned off for the session.
+- Hi-Res resonance bit and hidden waves come from Unsoniq's manual and the SQ-80 wave list; they may do nothing on some ESQ-1 ROMs.
 
 ## Testing without the synth
 
@@ -68,11 +80,13 @@ Sequence data layout (Margus Kliimask, 2005): 9-byte header (length, bars, seq#-
 swift run -c release FakeESQ
 ```
 
-This starts a virtual "Fake ESQ-1" MIDI port that answers the handshakes and prints what it receives. The full round trip (names, template, upload, song select, program change) was tested against it.
+This starts a virtual "Fake ESQ-1" MIDI port with Internal, Cart A and Cart B banks. It answers program, bank and sequence requests, follows keypad bank and soft key presses, and prints what it receives. `FakeESQ play 90,28,64 …` plays messages from a virtual "Fake Controller" port.
+
+Tested against it: startup with cartridge read and backups, live edits, WRITE to Internal, Multi startup with SEQ 25/30 backup and upload, mixer levels, split map, notes through the mixer, Program Change on channel 2 re-uploading the sequence, and the Bridge ports.
 
 ## Layout
 
-- `Sources/ESQCore`: SysEx builders and parsers, sequence data model (no UI).
+- `Sources/ESQCore`: SysEx, sequence data, program codec (from sq80-fm1's parameter map), banks, tags, mixer router and automation (no UI).
 - `Sources/ESQMulti`: SwiftUI app and CoreMIDI.
 - `Sources/ESQSelfTest`: protocol self-test.
 - `Sources/FakeESQ`: virtual ESQ-1 for testing.
