@@ -1,15 +1,21 @@
 #!/bin/zsh
 # Builds "ESQ-1 Editor.app" next to this script. The app needs only the Command Line Tools; the AU plug-ins need Xcode.
+#   UNIVERSAL=1  build for Apple Silicon and Intel (needs Xcode)
+#   VERSION=1.2  version shown in Finder (default 1.0)
 set -e
 cd "$(dirname "$0")"
+VERSION=${VERSION:-1.0}
+BUILD_NUMBER=${BUILD_NUMBER:-1}
 swift run -c release ESQSelfTest
-swift build -c release --product ESQMulti
-BIN="$(swift build -c release --show-bin-path)/ESQMulti"
+ARCHFLAGS=()
+if [[ "$UNIVERSAL" == 1 ]]; then ARCHFLAGS=(--arch arm64 --arch x86_64); export PLUGIN_ARCHS="arm64 x86_64"; fi
+swift build -c release $ARCHFLAGS --product ESQMulti
+BIN="$(swift build -c release $ARCHFLAGS --show-bin-path)/ESQMulti"
 APP="ESQ-1 Editor.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/ESQMulti"
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -18,8 +24,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key><string>local.esqmulti</string>
   <key>CFBundleExecutable</key><string>ESQMulti</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.music</string>

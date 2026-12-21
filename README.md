@@ -13,6 +13,19 @@ open "ESQ-1 Editor.app"
 
 `build-app.sh` runs the self-test first, then builds `ESQ-1 Editor.app` in this folder (and `build-plugin.sh` for the plug-ins).
 
+`UNIVERSAL=1 ./build-app.sh` builds for both Apple Silicon and Intel Macs, and `./make-dmg.sh 1.0` packages the app as `ESQ-1-Editor-1.0.dmg`.
+
+### Installers from GitHub
+
+Every push to `main` builds the app on GitHub (see **Actions**), and the disk image is kept as a download on that run. To publish a release, push a version tag:
+
+```bash
+git tag v1.0
+git push origin v1.0
+```
+
+GitHub then builds `ESQ-1-Editor-1.0.dmg` and attaches it to a new release. The app is not signed with an Apple Developer ID, so on first launch people use System Settings > Privacy & Security > Open Anyway. A Windows version is not possible from this code: it uses SwiftUI, CoreMIDI and Audio Units, which exist only on Apple platforms.
+
 On the ESQ-1 MIDI page set **ENABLE = KEYS+CT+PC+SS+SX**. Pick the MIDI ports in **Setup**.
 
 ## Startup
