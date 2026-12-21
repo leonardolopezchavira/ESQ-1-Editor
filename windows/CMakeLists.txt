@@ -31,25 +31,10 @@ FetchContent_Declare(dpf
 FetchContent_MakeAvailable(dpf)
 dpf__add_dgl_opengl(TRUE FALSE FALSE)
 
-# The Windows SDK's OpenGL headers stop at OpenGL 1.1; DGL needs the Khronos
-# GL/glext.h and KHR/khrplatform.h (same fix as sq80-remake).
+# The Windows SDK's OpenGL headers stop at OpenGL 1.1; DGL also needs the Khronos
+# GL/glext.h and KHR/khrplatform.h (MIT), kept in third_party/khronos.
 if(WIN32)
-  set(KHRONOS_DIR "${CMAKE_BINARY_DIR}/khronos")
-  foreach(entry "GL/glext.h=OpenGL" "KHR/khrplatform.h=EGL")
-    string(REPLACE "=" ";" entry "${entry}")
-    list(GET entry 0 header)
-    list(GET entry 1 registry)
-    if(NOT EXISTS "${KHRONOS_DIR}/${header}")
-      file(DOWNLOAD "https://registry.khronos.org/${registry}/api/${header}"
-           "${KHRONOS_DIR}/${header}" STATUS status TLS_VERIFY ON)
-      list(GET status 0 code)
-      if(NOT code EQUAL 0)
-        file(REMOVE "${KHRONOS_DIR}/${header}")
-        message(FATAL_ERROR "could not download ${header}")
-      endif()
-    endif()
-  endforeach()
-  target_include_directories(dgl-opengl BEFORE PUBLIC "${KHRONOS_DIR}")
+  target_include_directories(dgl-opengl BEFORE PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/third_party/khronos")
 endif()
 
 add_executable(esq1-midi-test spike/midi_test.cpp)
