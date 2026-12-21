@@ -1,0 +1,32 @@
+ESQ-1 Editor for Windows: phase 1 test programs
+================================================
+
+These two small programs check that Windows can do what the full ESQ-1 Editor
+needs. Nothing here changes your ESQ-1 unless you answer "y" to test 4.
+
+Before you start
+- Windows 11, with the MIDI interface plugged in and the ESQ-1 connected both ways
+  (ESQ-1 MIDI OUT to interface IN, interface OUT to ESQ-1 MIDI IN).
+- On the ESQ-1, press MIDI and set SYSX to ENABLE. Note the MIDI CHANNEL.
+- Windows may warn that the programs are from an unknown publisher (they are not
+  signed yet): choose "More info", then "Run anyway".
+
+1. esq1-midi-test.exe
+   Double-click it. It lists the MIDI ports, guesses the ESQ-1 ones, and asks you to
+   confirm the port numbers and the channel (press Enter to accept the guess).
+   - Test 1 reads the current program (short SysEx).
+   - Test 2 reads all 40 internal programs (long SysEx, about 3 seconds).
+   - Test 3 checks that the ports can be shared between programs.
+   - Test 4 is optional: it sends the 40 programs back unchanged and reads them
+     again, to check long SysEx going out. Answer "y" only if MEMORY PROTECT is off.
+   It writes esq1-midi-test-report.txt next to itself. Please send that file back.
+
+   Then run it once more with Ableton Live open and the ESQ-1 ports switched on in
+   Live's Preferences > Link, Tempo & MIDI. Test 3 should still pass.
+
+2. esq1-window-test.exe
+   Opens a window like the editor's panel. Please check:
+   - The text is sharp, not blurry, at your display's scaling.
+   - Dragging a window edge keeps the panel's shape.
+   - Clicking CLICK lights its red LED and the click count goes up.
+   A screenshot of the window is the most useful thing to send back.

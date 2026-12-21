@@ -55,3 +55,27 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" "ESQ-1-Editor-$VERSION.dmg" \
             --title "ESQ-1 Editor $VERSION" --generate-notes
+
+  windows-spike:
+    name: Windows test programs (phase 1)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build
+        run: |
+          cmake -S windows -B windows/build -A x64
+          cmake --build windows/build --config Release --parallel
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item windows/build/Release/esq1-midi-test.exe, windows/build/Release/esq1-window-test.exe out/
+          Copy-Item windows/spike/HOW-TO-TEST.txt out/
+          Compress-Archive -Path out/* -DestinationPath ESQ-1-Editor-Windows-tests.zip
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ESQ-1-Editor-Windows-tests
+          path: ESQ-1-Editor-Windows-tests.zip

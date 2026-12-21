@@ -3,3 +3,4 @@
 *.app/
 docs-ESQ1-SysEx-Spec-v2.0.pdf
 *.dmg
+windows/build/
