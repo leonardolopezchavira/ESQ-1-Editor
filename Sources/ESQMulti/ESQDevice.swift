@@ -279,22 +279,44 @@ final class ESQDevice: ObservableObject {
 
     enum SeqResult { case ok, noAnswer, rejected, noFreeSequence }
 
+    /// Uploads one sequence. The ESQ-1 puts it in its last free slot, whatever number the data carries,
+    /// and selects it. It does not answer while its sequencer plays, so STOP is pressed before trying again.
     func uploadSequence(_ seq: ESQ1SequenceData) async -> SeqResult {
-        send(ESQ1.oneSequenceDumpAlert(size: seq.bytes.count, channel: channel), label: "One Sequence Dump Alert")
-        guard let r = await wait(for: [.sequenceAccept, .sequenceReject, .noFreeSequence], timeout: 3) else { return .noAnswer }
-        switch r.code {
-        case .sequenceAccept:
-            let d = ESQ1.oneSequenceDump(data: seq.bytes, channel: channel)
-            send(d, label: "One Sequence Dump")
-            await sleep(wireTime(d.count) + 0.5)
-            return .ok
-        case .sequenceReject: return .rejected
-        default: return .noFreeSequence
+        for attempt in 0..<3 {
+            await sleep(attempt == 0 ? 0.3 : 1)
+            await settle()
+            send(ESQ1.oneSequenceDumpAlert(size: seq.bytes.count, channel: channel), label: "One Sequence Dump Alert")
+            guard let r = await wait(for: [.sequenceAccept, .sequenceReject, .noFreeSequence], timeout: 3) else {
+                if attempt == 0 { keypad([.stop], label: "keypad STOP") }
+                continue
+            }
+            switch r.code {
+            case .sequenceAccept:
+                let d = ESQ1.oneSequenceDump(data: seq.bytes, channel: channel)
+                send(d, label: "One Sequence Dump")
+                await sleep(wireTime(d.count) + 1)
+                return .ok
+            case .sequenceReject: return .rejected
+            default: return .noFreeSequence
+            }
         }
+        return .noAnswer
+    }
+
+    /// Everything in the sequencer (alert, accept, dump), as raw messages for a backup.
+    func fetchAllSequences() async -> [UInt8]? {
+        await settle()
+        send(ESQ1.message(.allSequenceRequest, channel: channel), label: "All Sequence Request")
+        guard let a = await wait(for: [.allSequenceDumpAlert], timeout: 3), let size = a.alertSize else { return nil }
+        send(ESQ1.accept(channel: channel), label: "Accept")
+        guard let m = await wait(for: [.allSequenceDump], timeout: wireTime((size + 0x132) * 2) + 8) else { return nil }
+        return ESQ1.message(.allSequenceDumpAlert, channel: channel, payload: Array(a.payload))
+            + ESQ1.message(.allSequenceDump, channel: channel, payload: Array(m.payload))
     }
 
     /// The currently selected sequence (alert, accept, dump). Returns data and the raw dump for a backup.
     func fetchSequence() async -> (ESQ1SequenceData, [UInt8])? {
+        await settle()
         send(ESQ1.oneSequenceRequest(channel: channel), label: "One Sequence Request")
         guard let a = await wait(for: [.oneSequenceDumpAlert], timeout: 3), let size = a.alertSize else { return nil }
         send(ESQ1.accept(channel: channel), label: "Accept")

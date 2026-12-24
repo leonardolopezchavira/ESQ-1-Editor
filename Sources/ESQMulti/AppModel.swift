@@ -40,7 +40,6 @@ final class AppModel: ObservableObject {
     @AppStorage("bridgeEnabled") var bridgeEnabled = false { didSet { device.midi.setBridge(bridgeEnabled); device.refreshPorts() } }
     @AppStorage("hiResFilter") var hiResFilter = false
     @AppStorage("hiddenWaves") var hiddenWaves = false
-    @AppStorage("seqSlot") var seqSlot = 25
     @AppStorage("mixerChannel") var mixerChannel = 1
     @AppStorage("keyboardFeedsMixer") var keyboardFeedsMixer = true
     @AppStorage("cartSettle") var cartSettle = 0.25
@@ -84,12 +83,12 @@ final class AppModel: ObservableObject {
     @Published var multiEdited = false          // *C*
     @Published var multiComparing = false
     let router = MultiRouter(setup: .default())
-    private var uploadedTracks: [TrackSetup]?
+    private var programsSent: [Int]?
     private var seqTask: Task<Void, Never>?
     private var levelSent = [Int](repeating: -1, count: 9)
     @Published var selectedSynth = 0
-    /// A real sequence read from the ESQ-1; uploads reuse it and only change its 8 track headers.
-    @Published var template: ESQ1SequenceData? = UserDefaults.standard.data(forKey: "seqTemplate").map { ESQ1SequenceData(bytes: [UInt8]($0)) }
+    /// The slot that holds the Multi sequence on the ESQ-1 (0 = not uploaded yet). Shared with the plug-ins.
+    @Published var multiSlot = Int(Shared.get("multiSlot") ?? "") ?? 0
     @Published var lastNoteFromESQ: Int?
 
     lazy var panel = PanelModel(model: self)
@@ -149,8 +148,8 @@ final class AppModel: ObservableObject {
         }
         device.info("ESQ-1 answered on channel \(device.channel).")
         await readBanks()
-        if runningMode == .multi { await multiStartup() }
         display = "ESQ-1 EDITOR READY"
+        if runningMode == .multi, await multiStartup() { display = "ESQ-1 EDITOR READY" }
         ready = true
         if let st = pendingState { pendingState = nil; apply(st) }
     }
@@ -208,7 +207,8 @@ final class AppModel: ObservableObject {
             if st & 0xF0 == 0x90, m.count >= 3, m[2] > 0 { lastNoteFromESQ = Int(m[1]) }
             if bridgeEnabled && st < 0xF0 { device.midi.sendToBridge(m) }
             if bridgeEnabled { return }   // the DAW returns it on Bridge In
-            if runningMode == .multi && keyboardFeedsMixer && st < 0xF0 {
+            // only the keyboard's own channel: a playing sequence must not be echoed back into the ESQ-1
+            if runningMode == .multi && keyboardFeedsMixer && st < 0xF0 && Int(st & 0x0F) + 1 == device.channel {
                 var mm = m; mm[0] = (st & 0xF0) | UInt8(mixerChannel - 1)
                 for out in router.route(mm) { device.send(out) }
             }
@@ -358,19 +358,51 @@ final class AppModel: ObservableObject {
 
     // MARK: Multi
 
-    func multiStartup() async {
+    /// False when the Multi sequence could not be set up; the reason stays on the display.
+    func multiStartup() async -> Bool {
         display = "SETTING UP MULTI MODE"
-        if backupSeq {
-            for n in [25, 30] {
-                device.selectSequence(n); await device.sleep(0.3)
-                if let (s, raw) = await device.fetchSequence(), s.hasEvents {
-                    store.writeBackup(kind: "SEQ\(n)", bytes: raw, date: Date())
-                }
-            }
-        }
-        uploadedTracks = nil
+        programsSent = nil
+        device.keypad([.stop], label: "keypad STOP")
+        await device.sleep(0.8)
+        guard await prepareMultiSequence() else { return false }
         await applyMultiAll()
+        return true
     }
+
+    /// Makes sure that the Multi sequence is the selected one: the one already on the ESQ-1, or a new upload.
+    private func prepareMultiSequence() async -> Bool {
+        if await multiSequenceSelected() != nil { return true }
+        if multiSlot > 0 {
+            await device.settle()
+            device.selectSequence(multiSlot)
+            await device.sleep(0.8)
+            if await multiSequenceSelected() != nil { return true }
+        }
+        if backupSeq {
+            if let raw = await device.fetchAllSequences() { store.writeBackup(kind: "SEQ ALL", bytes: raw, date: Date()) }
+            else { device.error("Could not back up the sequences, so nothing was uploaded."); return multiFailed("SEQ BACKUP FAILED - STOP THE SEQUENCER") }
+        }
+        let seq = ESQ1SequenceData.empty(sequenceNumber: 1, tempo: 120, tracks: multiEdit.trackSetups)
+        switch await device.uploadSequence(seq) {
+        case .ok:
+            guard await multiSequenceSelected() != nil else { return multiFailed("SEQ WRITE FAILED") }
+            device.info("Multi sequence uploaded to SEQ \(multiSlot).")
+            return true
+        case .noAnswer: device.error("No answer to the sequence alert."); return multiFailed("SEQ WRITE FAILED - STOP THE SEQUENCER")
+        case .rejected: device.error("Not enough sequencer memory."); return multiFailed("NOT ENOUGH SEQUENCER MEMORY")
+        case .noFreeSequence: device.error("No free sequence: erase one on the ESQ-1."); return multiFailed("NO FREE SEQUENCE ON ESQ-1")
+        }
+    }
+
+    /// The selected sequence if it is ours. Program changes on channels 2-9 edit whichever sequence is
+    /// selected, so this is checked before sending any.
+    private func multiSequenceSelected() async -> ESQ1SequenceData? {
+        guard let (s, _) = await device.fetchSequence(), s.isMultiSequence else { return nil }
+        if multiSlot != s.sequenceNumber { multiSlot = s.sequenceNumber; Shared.set("multiSlot", "\(multiSlot)") }
+        return s
+    }
+
+    private func multiFailed(_ why: String) -> Bool { programsSent = nil; display = why; panel.flash(why); return false }
 
     func loadMultiSetup(_ i: Int) {
         for off in router.releaseAll() { device.send(off) }
@@ -411,19 +443,40 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Programs: Synth 1 by Program Change or edit buffer; Synths 2-9 by uploading the track sequence.
+    /// Synth 1 by Program Change or edit buffer, Synths 2-9 by Program Change on their track's channel.
     func applyMultiPrograms() {
         router.setup = multiEdit
         let s = multiComparing ? store.multi.slots[multiIndex] : multiEdit
-        if let eb = s.synths[0].editBuffer { device.sendEditBuffer(eb) } else { device.programChange(s.synths[0].program, channel: 1) }
-        let tracks = s.trackSetups
-        guard tracks != uploadedTracks else { return }
-        seqTask?.cancel()
+        let programs = s.trackSetups.map(\.program)
+        let previous = seqTask
+        previous?.cancel()
         seqTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 500_000_000)
+            await previous?.value      // never two conversations with the ESQ-1 at once
+            try? await Task.sleep(nanoseconds: 300_000_000)
             if Task.isCancelled { return }
-            await uploadTracks(tracks)
+            if programs != programsSent { await sendTrackPrograms(programs) }
+            if Task.isCancelled { return }
+            if let eb = s.synths[0].editBuffer { device.sendEditBuffer(eb) } else { device.programChange(s.synths[0].program, channel: 1) }
         }
+    }
+
+    private func sendTrackPrograms(_ programs: [Int]) async {
+        await device.flushEdits()
+        var current = await multiSequenceSelected()
+        if current == nil, await prepareMultiSequence() { current = await multiSequenceSelected() }
+        guard let current else { return }
+        for attempt in 0..<2 {
+            let now = attempt == 0 ? current : (await multiSequenceSelected() ?? current)
+            await device.settle()
+            for (i, t) in now.tracks.enumerated() where t.program != programs[i] {
+                device.send([0xC0 | UInt8(i + 1), UInt8(programs[i])], label: device.verboseLog ? "Program Change" : nil)
+                await device.sleep(0.15)
+            }
+            await device.sleep(0.3)
+            if let check = await multiSequenceSelected(), check.tracks.map(\.program) == programs { programsSent = programs; return }
+        }
+        device.error("The ESQ-1 did not take all Synth programs.")
+        _ = multiFailed("SYNTH PROGRAMS NOT SET - CHECK MODE=MULTI")
     }
 
     func applyMultiAll() async {
@@ -431,39 +484,6 @@ final class AppModel: ObservableObject {
         applyMixerLive()
         applyMultiPrograms()
     }
-
-    private func uploadTracks(_ tracks: [TrackSetup]) async {
-        var seq: ESQ1SequenceData
-        if var t = template, t.isValid {
-            t.setTracks(tracks); t.sequenceNumber = seqSlot; seq = t
-        } else {
-            seq = ESQ1SequenceData.empty(sequenceNumber: seqSlot, tempo: 120, tracks: tracks)
-        }
-        await device.flushEdits()
-        device.keypad([.stop, .seq], label: "keypad STOP, SEQ")
-        await device.sleep(0.3)
-        switch await device.uploadSequence(seq) {
-        case .ok:
-            device.selectSequence(seqSlot)
-            uploadedTracks = tracks
-        case .noAnswer: display = "RESTART ESQ-1 EDITOR - SEQ WRITE FAILED"; device.error("No answer to the sequence alert.")
-        case .rejected: display = "RESTART ESQ-1 EDITOR - SEQ WRITE FAILED"; device.error("Not enough sequencer memory.")
-        case .noFreeSequence: display = "RESTART ESQ-1 EDITOR - SEQ WRITE FAILED"; device.error("No free sequence location: erase SEQ \(seqSlot) on the ESQ-1.")
-        }
-        await device.sleep(0.2)
-        device.keypad([.internalBank], label: "keypad INTERNAL")
-    }
-
-    /// Reads the sequence selected on the ESQ-1 and keeps it as the upload template.
-    func grabTemplate() async {
-        guard let (s, _) = await device.fetchSequence(), s.isValid else { display = "COULD NOT READ A SEQUENCE"; return }
-        template = s
-        UserDefaults.standard.set(Data(s.bytes), forKey: "seqTemplate")
-        uploadedTracks = nil
-        display = "TEMPLATE: SEQ \(s.sequenceNumber), \(s.bytes.count) BYTES"
-    }
-
-    func clearTemplate() { template = nil; UserDefaults.standard.removeObject(forKey: "seqTemplate"); uploadedTracks = nil }
 
     func synthName(_ i: Int, in s: MultiSetupV2) -> String {
         if i == 0, let eb = s.synths[0].editBuffer { return "*\(eb.trimmedName)*" }
@@ -486,7 +506,7 @@ final class AppModel: ObservableObject {
     func settingsDict() -> [String: String] {
         ["mode": modeRaw, "cartridgeDump": "\(cartridgeDump)", "backupSeq": "\(backupSeq)", "retentionDays": "\(retentionDays)",
          "bridgeEnabled": "\(bridgeEnabled)", "hiResFilter": "\(hiResFilter)", "hiddenWaves": "\(hiddenWaves)",
-         "seqSlot": "\(seqSlot)", "mixerChannel": "\(mixerChannel)", "basicChannel": "\(basicChannel)"]
+         "mixerChannel": "\(mixerChannel)", "basicChannel": "\(basicChannel)"]
     }
 
     func applySettings(_ d: [String: String]) {
@@ -497,7 +517,6 @@ final class AppModel: ObservableObject {
         if let v = d["bridgeEnabled"] { bridgeEnabled = v == "true" }
         if let v = d["hiResFilter"] { hiResFilter = v == "true" }
         if let v = d["hiddenWaves"] { hiddenWaves = v == "true" }
-        if let v = d["seqSlot"], let n = Int(v) { seqSlot = n }
         if let v = d["mixerChannel"], let n = Int(v) { mixerChannel = n }
         if let v = d["basicChannel"], let n = Int(v) { basicChannel = n }
     }
@@ -535,7 +554,7 @@ extension AppModel {
     func pluginState() -> Data? {
         let st = PluginState(edit: edit.bytes, editOriginal: editOriginal.bytes, currentProgram: currentHardwareProgram,
                              multiIndex: multiIndex, multiEdit: multiEdit, multiEdited: multiEdited,
-                             settings: settingsDict().filter { ["cartridgeDump", "hiResFilter", "hiddenWaves", "backupSeq", "seqSlot", "basicChannel"].contains($0.key) })
+                             settings: settingsDict().filter { ["cartridgeDump", "hiResFilter", "hiddenWaves", "backupSeq", "basicChannel"].contains($0.key) })
         return try? JSONEncoder().encode(st)
     }
 

@@ -69,11 +69,12 @@ var banks: [[ESQ1Program]] = [(0..<40).map { named("INT", $0) }, (0..<40).map { 
 var editBuffer = banks[0][0]
 var selGroup = 0, selBank = 0
 /// Like the real ESQ-1: a program dump is taken only on a bank page, and then opens WRITE PROGRAM.
+var allRequested = false
 enum Page { case bank, writeName, other }
 var page = Page.bank
 var buf = [UInt8](), inSx = false, pending = 0
-let stored = ESQ1SequenceData.empty(sequenceNumber: 3, tempo: 100,
-    tracks: (0..<8).map { TrackSetup(program: 40 + $0, channel: 11, status: .both, volume: 80, inUse: $0 == 0) })
+var stored = ESQ1SequenceData.empty(sequenceNumber: 3, tempo: 100,
+    tracks: (0..<8).map { TrackSetup(program: 40 + $0, channel: 11, status: .both, volume: 50, inUse: $0 == 0) })
 
 func handle(_ m: [UInt8]) {
     guard let msg = ESQ1.parse(m) else { print("<- non-ESQ " + hex(m)); return }
@@ -84,12 +85,19 @@ func handle(_ m: [UInt8]) {
         pending = msg.alertSize ?? 0
         reply(ESQ1.accept(channel: ch))
     case .oneSequenceDump:
-        let s = ESQ1SequenceData(bytes: msg.decodedData)
+        var s = ESQ1SequenceData(bytes: msg.decodedData)
+        s.sequenceNumber = 30   // like the real one: the last free slot, whatever the header says
+        stored = s
         print("   SEQUENCE RECEIVED: \(s.bytes.count) bytes (alert said \(pending)), SEQ \(s.sequenceNumber)")
         print("   " + s.tracks.enumerated().map { "T\($0 + 1) \(ProgramLocation.describe($1.program)) ch\($1.channel)" }.joined(separator: ", "))
+    case .allSequenceRequest:
+        allRequested = true
+        reply(ESQ1.message(.allSequenceDumpAlert, channel: ch, payload: ESQ1.nybblize([UInt8(stored.bytes.count & 0xFF), UInt8(stored.bytes.count >> 8)])))
     case .oneSequenceRequest:
+        allRequested = false
         reply(ESQ1.oneSequenceDumpAlert(size: stored.bytes.count, channel: ch))
     case .sequenceAccept:
+        if allRequested { reply(ESQ1.message(.allSequenceDump, channel: ch, payload: ESQ1.nybblize([UInt8](repeating: 0, count: 0x132) + stored.bytes))); break }
         reply(ESQ1.oneSequenceDump(data: stored.bytes, channel: ch))
     case .allProgramRequest:
         reply(ESQ1Bank(name: "", programs: banks[0]).allProgramDump(channel: ch))
@@ -128,6 +136,11 @@ func handle(_ m: [UInt8]) {
 func channelMessage(_ b: [UInt8]) {
     if b.first.map({ $0 & 0xF0 == 0xC0 }) == true, b.count > 1, Int(b[0] & 0x0F) == 0 {
         let p = Int(b[1]); editBuffer = banks[p / 40][p % 40]
+    } else if b.first.map({ $0 & 0xF0 == 0xC0 }) == true, b.count > 1 {
+        // MULTI mode: sets the program of the selected sequence's tracks on this channel (not LOCAL ones)
+        var t = stored.tracks
+        for i in t.indices where t[i].channel == Int(b[0] & 0x0F) + 1 && t[i].status != .local { t[i].program = Int(b[1]) }
+        stored.setTracks(t)
     }
     print("<- MIDI " + hex(b)); fflush(stdout)
 }

@@ -28,17 +28,17 @@ check(ESQ1.Button.play.downCode == 0x21, "PLAY code")
 check(ESQ1.songSelectValue(forSequence: 1) == 20 && ESQ1.songSelectValue(forSequence: 25) == 44, "song select mapping")
 
 // Track header.
-let t = TrackSetup(program: 45, channel: 9, status: .both, volume: 99, inUse: true)
-check(t.headerBytes == [45, 0xC0 | 0x10 | 0x08, 198], "track header bytes \(hex(t.headerBytes))")
+let t = TrackSetup(program: 45, channel: 9, status: .both, volume: 63, inUse: true)
+check(t.headerBytes == [45, 0xC0 | 0x10 | 0x08, 126], "track header bytes \(hex(t.headerBytes))")
 check(TrackSetup(headerBytes: ArraySlice(t.headerBytes)) == t, "track header round trip")
 
 // Sequence build / parse.
 let setup = MultiSetup.default()
 var seq = ESQ1SequenceData.empty(sequenceNumber: 25, tempo: 120, tracks: setup.tracks)
-check(seq.bytes.count == 35 && seq.declaredLength == 35, "empty sequence length 35")
+check(seq.bytes.count == 36 && seq.declaredLength == 36, "empty sequence length 36")
 check(seq.sequenceNumber == 25 && seq.bars == 1 && seq.timeSignatureCode == 10 && seq.looped, "header fields")
 check(seq.tracks == setup.tracks, "tracks survive")
-check(Array(seq.bytes.suffix(2)) == [0xF3, 0x00], "end marker")
+check(Array(seq.bytes.suffix(3)) == [0xF5, 96, 0xF3], "one bar of silence, end marker")
 
 let dump = ESQ1.oneSequenceDump(data: seq.bytes, channel: 1)
 let parsed = ESQ1.parse(dump)!
@@ -46,11 +46,11 @@ check(parsed.code == .oneSequenceDump && parsed.decodedData == seq.bytes, "dump 
 check(dump.dropFirst().dropLast().allSatisfy { $0 < 0x80 }, "all data bytes are 7-bit")
 
 // Patching tracks on a template keeps its events.
-var tmpl = ESQ1SequenceData(bytes: seq.bytes.dropLast(2) + [0x10, 0x00, 0x30, 0x00, 0xF3, 0x00])
+var tmpl = ESQ1SequenceData(bytes: seq.bytes.dropLast(3) + [0x10, 0x00, 0x30, 0x30, 0xF3])
 tmpl.fixLength()
 var t2 = setup.tracks; t2[0].program = 99
 tmpl.setTracks(t2)
-check(tmpl.tracks[0].program == 99 && Array(tmpl.bytes.suffix(6)) == [0x10, 0x00, 0x30, 0x00, 0xF3, 0x00], "template patch keeps events")
+check(tmpl.tracks[0].program == 99 && Array(tmpl.bytes.suffix(5)) == [0x10, 0x00, 0x30, 0x30, 0xF3], "template patch keeps events")
 
 
 // Program codec.

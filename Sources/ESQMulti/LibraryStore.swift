@@ -19,7 +19,7 @@ struct BackupEntry: Identifiable, Equatable {
     var id: String { url.path }
     let url: URL
     let date: Date
-    let kind: String        // INT, CART A, CART B, SEQ25, SEQ30
+    let kind: String        // INT, CART A, CART B, SEQ ALL (older: SEQ25, SEQ30)
     var isSequence: Bool { kind.hasPrefix("SEQ") }
 }
 

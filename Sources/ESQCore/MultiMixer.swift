@@ -34,8 +34,9 @@ public struct MultiSetupV2: Codable, Equatable {
     public static func channel(ofSynth i: Int) -> Int { i + 1 }
 
     /// The 8 sequencer tracks that make Synths 2-9 play their programs on channels 2-9.
+    /// BOTH, because on a real ESQ-1 LOCAL and SEQ tracks stay silent when notes come in over MIDI.
     public var trackSetups: [TrackSetup] {
-        (1..<9).map { i in TrackSetup(program: synths[i].program, channel: i + 1, status: .local, volume: 99, inUse: false) }
+        (1..<9).map { i in TrackSetup(program: synths[i].program, channel: i + 1, status: .both, volume: 63, inUse: false) }
     }
 
     public func isAudible(_ i: Int) -> Bool {

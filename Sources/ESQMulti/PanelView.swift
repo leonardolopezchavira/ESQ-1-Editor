@@ -196,7 +196,7 @@ struct PanelView: View {
     func askRestartInMulti() {
         let a = NSAlert()
         a.messageText = "Switch to Multi mode?"
-        a.informativeText = "The app restarts its connection in Multi mode. It backs up SEQ \(m.seqSlot) and SEQ 30 first, then uses SEQ \(m.seqSlot) for the 8 sequencer Synths."
+        a.informativeText = "The app restarts its connection in Multi mode. It stops the ESQ-1's sequencer and, the first time, backs up all sequences and adds one small sequence of its own in the last free slot. Set MODE = MULTI on the ESQ-1's MIDI page."
         a.addButton(withTitle: "Switch"); a.addButton(withTitle: "Cancel")
         if a.runModal() == .alertFirstButtonReturn { m.modeRaw = AppMode.multi.rawValue; pm.showMixer = true; pm.page = .multiSetups; m.restart() }
     }

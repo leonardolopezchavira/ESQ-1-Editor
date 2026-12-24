@@ -30,7 +30,7 @@ On the ESQ-1 MIDI page set **ENABLE = KEYS+CT+PC+SS+SX**. Pick the MIDI ports in
 
 ## Startup
 
-Like Unsoniq, the app waits for MIDI and the ESQ-1, then reads the Internal bank and backs it up to `~/Library/Application Support/ESQ-1 Editor/Backups`. With **CARTRIDGE DUMP** on, it also reads Cart A and Cart B one program at a time (keypad CART, BANK, soft key, then a current program request) and backs them up. In Multi mode it backs up SEQ 25 and SEQ 30 first (**BACKUP SEQ**).
+Like Unsoniq, the app waits for MIDI and the ESQ-1, then reads the Internal bank and backs it up to `~/Library/Application Support/ESQ-1 Editor/Backups`. With **CARTRIDGE DUMP** on, it also reads Cart A and Cart B one program at a time (keypad CART, BANK, soft key, then a current program request) and backs them up. Before Multi mode uploads its own sequence, it backs up the whole sequencer memory (**BACKUP SEQ**).
 
 ## Front panel
 
@@ -52,12 +52,12 @@ The look follows the panel design notes of sq80-remake (colors, caps) and the Un
 
 ## Multi mode
 
-- 9 Synths on channels 1-9. Synth 1 is the ESQ-1's own program; Synths 2-9 are the 8 tracks of a sequence the app uploads to SEQ 25, with each track set to LOCAL on channels 2-9.
+- 9 Synths on channels 1-9. Synth 1 is the ESQ-1's own program; Synths 2-9 are the 8 tracks of a small silent sequence the app uploads once, with its tracks set to BOTH on channels 2-9. The ESQ-1 puts it in its last free slot; the app remembers the slot and reuses it. Choosing another program sends a Program Change to that track, after checking that the app's own sequence is the selected one.
 - Mixer per Synth: level (CC 7), mute (M), exclusive solo (S), X (mod wheel, pedal and bend reach it), transpose, and key range. **SPLIT MAP** shows and drags the key ranges, and can take the last key you played on the ESQ-1.
 - Notes on the mixer channel (default 1) go to every audible Synth in range, transposed. Channels 2-9 reach their Synth directly.
 - 120 setups in banks A1-C4. Edits show `*C*`; **COMPARE** plays the stored setup; **WRITE** saves.
 - Automation on any input: CC 7 level, CC 113 X, CC 114 solo, CC 115 mute, CC 116 transpose (63 = 0), CC 117/118 key range low/high, CC 119 setup switch, Program Change on channels 1-9 sets that Synth's program.
-- **Sequence template (Setup):** make an empty 1-bar sequence on the ESQ-1, select it and click **Grab from ESQ-1**. Uploads then reuse that exact sequence and only change the 8 track headers. Without it, the app builds a fresh empty sequence from the documented format.
+- Set MODE = MULTI on the ESQ-1's MIDI page. The app stops the ESQ-1's sequencer when Multi mode starts, because a playing ESQ-1 ignores uploads.
 
 ## Setup page extras
 
@@ -107,7 +107,7 @@ From Ensoniq's *ESQ-1 MIDI Implementation Specifications (Software v2.0)*, Appen
 - Keypad: button down code, then up code = down + 0x33 (for example SEQ = 0x29 / 0x5C).
 - Song Select 20+ selects sequences (20 = SEQ 1).
 
-Sequence data layout (Margus Kliimask, 2005): 9-byte header (length, bars, seq#-1, packet counter, time signature and loop, tempo), then 8 × 3-byte track headers (program 0-119; channel-1 | in-use bit4 | status bits 6-7; volume<<1), then events ending in `F3 00`.
+Sequence data layout (Margus Kliimask, 2005): 9-byte header (length, bars, seq#-1, packet counter, time signature and loop, tempo), then 8 × 3-byte track headers (program 0-119; channel-1 | in-use bit4 | status bits 6-7; volume 0-63 <<1), then events ending in `F3` (Kliimask's notes say `F3 00`; a real ESQ-1 sends one `F3`). A bar is 96 ticks, so an empty 4/4 bar is `F5 60 F3`. The ESQ-1 ignores the sequence number in the header and uses its last free slot.
 
 ## Verified on a real ESQ-1 (2026-12-23, UM-ONE interface)
 
@@ -115,12 +115,11 @@ Sequence data layout (Margus Kliimask, 2005): 9-byte header (length, bars, seq#-
 - The ESQ-1 takes a Single Program Dump only while it shows a program bank page. It then opens WRITE PROGRAM / NEW NAME and ignores further dumps until *EXIT* (soft key 5) is pressed. The app reads each edit back and presses *EXIT* only when the edit arrived, because that soft key can select or store a program on other pages. If an edit is refused, the app shows INTERNAL on the ESQ-1 and tries once more, then asks you to press *EXIT*.
 - Messages that arrive within about 0.2 s of the ESQ-1's last answer are lost, so the app waits 0.4 s. A live edit takes about 0.8 s.
 - The ESQ-1 turns SysEx off at power-up: set ENABLE = KEYS+CT+PC+SS+SX each time.
+- Multi mode: uploading the 8-track sequence, reusing it after a restart, and changing a Synth's program. Existing sequences keep their notes. On a listening test, tracks set to BOTH or MIDI played and tracks set to LOCAL or SEQ were silent.
 
 ## Not yet verified on real hardware
 
-- All of Multi mode.
-- The exact encoding of a fresh empty sequence (use the sequence template to avoid this risk).
-- Whether a received sequence lands in SEQ 25 or in the first free slot. If Song Select picks the wrong one, select it by hand.
+- Playing Multi mode through the app's mixer (levels, splits, transpose) and from the ESQ-1's keyboard, and restoring a sequence backup.
 - Whether the ESQ-1 honours CC 7 per track channel in MULTI mode.
 - The cartridge read: it relies on the ESQ-1 answering a current program request right after a soft key press. Raise "Cartridge read settle time" if programs come back wrong.
 - Writing to a cartridge uses the keypad WRITE sequence and checks the result; if the check fails, cartridge writing is turned off for the session.

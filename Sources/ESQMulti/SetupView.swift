@@ -16,7 +16,7 @@ struct SetupView: View {
                 } else {
                 Picker("Mode at next start", selection: $m.modeRaw) {
                         Text("BASIC: program editor and librarian; sequencer untouched").tag(AppMode.basic.rawValue)
-                        Text("MULTI: 9 Synths on channels 1-9, uses SEQ \(m.seqSlot)").tag(AppMode.multi.rawValue)
+                        Text("MULTI: 9 Synths on channels 1-9, uses one sequence slot").tag(AppMode.multi.rawValue)
                     }
                 }
                 HStack {
@@ -52,15 +52,8 @@ struct SetupView: View {
             Section("Startup") {
                 Toggle("CARTRIDGE DUMP: read Cart A and Cart B at start (program by program)", isOn: $m.cartridgeDump)
                 Stepper(String(format: "Cartridge read settle time: %.2f s", m.cartSettle), value: $m.cartSettle, in: 0.05...1.0, step: 0.05)
-                Toggle("BACKUP SEQ: back up SEQ 25 and SEQ 30 before Multi mode uses them", isOn: $m.backupSeq)
-                Stepper("Multi sequence slot: SEQ \(m.seqSlot)", value: $m.seqSlot, in: 1...30)
-                HStack {
-                    Text(m.template.map { "Sequence template: SEQ \($0.sequenceNumber), \($0.bytes.count) bytes" } ?? "Sequence template: none (a fresh empty sequence is built)")
-                    Spacer()
-                    Button("Grab from ESQ-1") { Task { await m.grabTemplate() } }
-                    if m.template != nil { Button("Clear") { m.clearTemplate() } }
-                }
-                Text("Recommended: make an empty 1-bar sequence on the ESQ-1, select it, then Grab. Uploads then reuse that exact sequence and only change its track headers.")
+                Toggle("BACKUP SEQ: back up all sequences before Multi mode uploads its own", isOn: $m.backupSeq)
+                Text(m.multiSlot > 0 ? "Multi mode uses SEQ \(m.multiSlot) on the ESQ-1." : "Multi mode uploads one small sequence to the last free slot on the ESQ-1 and then reuses it.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Backups") {

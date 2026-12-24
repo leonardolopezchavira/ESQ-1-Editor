@@ -12,10 +12,10 @@ public struct TrackSetup: Codable, Equatable {
     public var program: Int      // 0...119 (0-39 INT, 40-79 CART A, 80-119 CART B)
     public var channel: Int      // 1...16
     public var status: TrackStatus
-    public var volume: Int       // 0...99 (mix volume)
+    public var volume: Int       // 0...63 (mix volume)
     public var inUse: Bool       // track activity bit
 
-    public init(program: Int, channel: Int, status: TrackStatus = .local, volume: Int = 99, inUse: Bool = false) {
+    public init(program: Int, channel: Int, status: TrackStatus = .local, volume: Int = 63, inUse: Bool = false) {
         self.program = program; self.channel = channel; self.status = status
         self.volume = volume; self.inUse = inUse
     }
@@ -26,7 +26,7 @@ public struct TrackSetup: Codable, Equatable {
         var b1 = UInt8((max(1, min(16, channel)) - 1) & 0x0F)
         if inUse { b1 |= 0x10 }
         b1 |= UInt8(status.rawValue) << 6
-        let v = UInt8(max(0, min(127, volume)) << 1 & 0xFF)
+        let v = UInt8(max(0, min(63, volume)) << 1 & 0xFF)
         return [p, b1, v]
     }
 
@@ -50,7 +50,8 @@ public struct TrackSetup: Codable, Equatable {
 ///   7    bits 0-4 time signature (10 = 4/4), bit 7: 0 = looped, 1 = not looped
 ///   8    tempo
 ///   9-32 eight 3-byte track headers
-///   33-  events, terminated by F3 00
+///   33-  events, terminated by F3. A 4-bar sequence read from a real ESQ-1 (2026-12-23) ends in a
+///        single F3 (not F3 00), and its offsets add up to 96 ticks per 4/4 bar.
 public struct ESQ1SequenceData: Equatable {
     public static let headerSize = 9
     public static let trackHeaderOffset = 9
@@ -60,7 +61,7 @@ public struct ESQ1SequenceData: Equatable {
 
     public init(bytes: [UInt8]) { self.bytes = bytes }
 
-    public var isValid: Bool { bytes.count >= Self.eventsOffset + 2 }
+    public var isValid: Bool { bytes.count > Self.eventsOffset }
 
     public var declaredLength: Int { Int(bytes[0]) << 8 | Int(bytes[1]) }
     public var bars: Int { Int(bytes[2]) << 8 | Int(bytes[3]) }
@@ -91,22 +92,26 @@ public struct ESQ1SequenceData: Equatable {
     }
 
     /// Number of note-on events (ids 0x00-0x57). Rough scan, informational.
-    public var hasEvents: Bool { bytes.count > Self.eventsOffset + 2 }
+    public var hasEvents: Bool { bytes.count > Self.eventsOffset + 3 }
 
-    /// A fresh empty sequence: 1 bar, 4/4, looped, end-of-sequence marker only.
-    /// Prefer a template captured from the ESQ-1 (see `ESQ1Session.fetchTemplate`)
-    /// because the exact empty-sequence encoding was not verified on hardware.
+    /// A fresh empty sequence: 1 bar, 4/4, looped: one bar of silence (F5 60 = 96 ticks), then the end.
     public static func empty(sequenceNumber: Int, tempo: Int = 120, tracks: [TrackSetup]) -> ESQ1SequenceData {
         var b = [UInt8](repeating: 0, count: Self.eventsOffset)
         b[2] = 0; b[3] = 1                 // 1 bar
         b[4] = UInt8(max(1, sequenceNumber) - 1)
         b[7] = 10                          // 4/4, looped
         b[8] = UInt8(tempo)
-        b += [0xF3, 0x00]                  // sequence end
+        b += [0xF5, 96, 0xF3]              // one 4/4 bar of silence, sequence end
         var s = ESQ1SequenceData(bytes: b)
         s.setTracks(tracks)
         s.fixLength()
         return s
+    }
+
+    /// True for the sequence Multi mode uploads: one silent bar, 8 tracks on channels 2-9 that play from MIDI.
+    public var isMultiSequence: Bool {
+        guard bytes.count == Self.eventsOffset + 3, Array(bytes.suffix(3)) == [0xF5, 96, 0xF3] else { return false }
+        return tracks.enumerated().allSatisfy { $1.channel == $0 + 2 && $1.status == .both }
     }
 
     public mutating func fixLength() {
