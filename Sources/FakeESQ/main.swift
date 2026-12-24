@@ -68,6 +68,9 @@ func named(_ s: String, _ i: Int) -> ESQ1Program {
 var banks: [[ESQ1Program]] = [(0..<40).map { named("INT", $0) }, (0..<40).map { named("CRA", $0) }, (0..<40).map { named("CRB", $0) }]
 var editBuffer = banks[0][0]
 var selGroup = 0, selBank = 0
+/// Like the real ESQ-1: a program dump is taken only on a bank page, and then opens WRITE PROGRAM.
+enum Page { case bank, writeName, other }
+var page = Page.bank
 var buf = [UInt8](), inSx = false, pending = 0
 let stored = ESQ1SequenceData.empty(sequenceNumber: 3, tempo: 100,
     tracks: (0..<8).map { TrackSetup(program: 40 + $0, channel: 11, status: .both, volume: 80, inUse: $0 == 0) })
@@ -93,6 +96,8 @@ func handle(_ m: [UInt8]) {
     case .currentProgramRequest:
         reply(SyxFile.singleProgram(editBuffer, channel: ch))
     case .singleProgramDump:
+        guard page == .bank else { print("   DUMP IGNORED (page: \(page))"); break }
+        page = .writeName
         editBuffer = ESQ1Program(bytes: Array(msg.decodedData.prefix(102)))
         print("   EDIT BUFFER = \(editBuffer.trimmedName)  FREQ \(editBuffer[.prog(.freq)])")
     case .allProgramDump:
@@ -100,6 +105,12 @@ func handle(_ m: [UInt8]) {
         if p.count == 40 { banks[0] = p; print("   INTERNAL REPLACED, slot 0 = \(p[0].trimmedName)") }
     case .keypadCommand:
         for b in msg.payload where b < 0x34 {
+            if page == .writeName {   // only *EXIT* leaves the naming page
+                if b == 0x2F { page = .bank; print("   EXIT") }
+                continue
+            }
+            if (0x22...0x28).contains(b) { page = .bank } else if b < 0x22 || b == 0x29 { page = .other }
+            if page == .other { continue }
             switch b {
             case 0x26: selGroup = 0
             case 0x27: selGroup = 1

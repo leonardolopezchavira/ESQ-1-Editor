@@ -80,6 +80,7 @@ final class ESQDevice: ObservableObject {
         guard origin == .esq else { return }
         guard let m = ESQ1.parse(bytes) else { info("RX other SysEx: \(Self.hex(bytes))"); return }
         info("RX \(m)")
+        lastAnswer = Date()
         if let i = waiters.firstIndex(where: { $0.codes.contains(m.rawCode) }) {
             waiters.remove(at: i).cont.resume(returning: m)
         } else {
@@ -97,6 +98,10 @@ final class ESQDevice: ObservableObject {
             }
         }
     }
+
+    private var lastAnswer = Date.distantPast
+    /// Waits until the ESQ-1 listens again after its last answer.
+    func settle() async { await sleep(0.4 - Date().timeIntervalSince(lastAnswer)) }
 
     func sleep(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(max(0, s) * 1e9)) }
     /// 31.25 kbaud: 320 µs a byte, plus margin.
@@ -118,6 +123,7 @@ final class ESQDevice: ObservableObject {
 
     /// Internal bank. Returns the programs and the raw message for the backup.
     func fetchInternal() async -> ([ESQ1Program], [UInt8])? {
+        await settle()
         guard send(ESQ1.allProgramRequest(channel: channel), label: "All Program Request") else { return nil }
         guard let m = await wait(for: [.allProgramDump], timeout: wireTime(8200) + 4) else { return nil }
         let d = m.decodedData
@@ -128,9 +134,13 @@ final class ESQDevice: ObservableObject {
 
     /// A cartridge, one program at a time: CART x, BANK n, SOFTKEY k, then Current Program Request.
     func fetchCartridge(_ cart: ESQ1.Button, settle: Double, progress: (Int) -> Void) async -> [ESQ1Program]? {
+        await flushEdits()
+        await self.settle()
+        knownBuffer = nil
         var out = [ESQ1Program]()
         for i in 0..<40 {
             progress(i + 1)
+            await self.settle()
             keypad([cart, ESQ1.Button(rawValue: ESQ1.Button.bank1.rawValue + UInt8(i / 10))!, .softkey(i % 10)], label: nil)
             await sleep(settle)
             guard let p = await fetchCurrentProgram(timeout: 1.5) else { return nil }
@@ -139,11 +149,97 @@ final class ESQDevice: ObservableObject {
         return out
     }
 
+    // MARK: Edit buffer
+    //
+    // Seen on a real ESQ-1 (2026-12-23): it takes a Single Program Dump only on a program bank page, then
+    // opens WRITE PROGRAM / NEW NAME and ignores further dumps until *EXIT* (soft key 5) is pressed. The
+    // same soft key on another page can pick or even store a program, so EXIT is pressed only after reading
+    // the edit back proves that the dump was taken. Edits and program changes go through one queue, so a
+    // program change can never slip in between a dump and its EXIT.
+
+    // Timing, also measured there: whatever arrives within about 0.2 s of the ESQ-1's last answer is lost
+    // (0.3 s was reliable), see settle(). It also needs a moment after EXIT and after a program change.
+    private static let exitPause = 0.15, programChangePause = 0.4
+
+    private enum Op { case edit(ESQ1Program), programChange([UInt8]) }
+    private var ops: [Op] = []
+    private var opTask: Task<Void, Never>?
+    /// What the ESQ-1's edit buffer holds, when known.
+    private var knownBuffer: ESQ1Program?
+    /// True when the last edit was refused: the ESQ-1 is not on a program page.
+    @Published var editRefused = false
+    var onEditRefused: (() -> Void)?
+
     func sendEditBuffer(_ p: ESQ1Program) {
-        send(SyxFile.singleProgram(p, channel: channel), label: nil)
+        if case .edit? = ops.last { ops.removeLast() }   // only the newest edit matters
+        ops.append(.edit(p))
+        runOps()
+    }
+
+    private func runOps() {
+        guard opTask == nil else { return }
+        opTask = Task { @MainActor in
+            while !ops.isEmpty {
+                switch ops.removeFirst() {
+                case .edit(let p): await pushEdit(p)
+                case .programChange(let m):
+                    knownBuffer = nil
+                    send(m, label: verboseLog ? "Program Change" : nil)
+                    await sleep(Self.programChangePause)
+                }
+            }
+            opTask = nil
+        }
+    }
+
+    /// Waits until queued edits and program changes have reached the ESQ-1.
+    func flushEdits() async { while let t = opTask { await t.value } }
+
+    private func pushEdit(_ p: ESQ1Program) async {
+        if knownBuffer == nil { knownBuffer = await fetchCurrentProgram(timeout: 1) }
+        guard let before = knownBuffer else { refuse("no answer"); return }
+        // Already there. Sending it again could not be told apart from a refused dump.
+        if before == p { editRefused = false; return }
+        let dump = SyxFile.singleProgram(p, channel: channel)
+        for attempt in 0..<2 {
+            await settle()
+            send(dump, label: verboseLog ? "Single Program Dump" : nil)
+            await sleep(wireTime(dump.count))
+            var now = await fetchCurrentProgram(timeout: 1)
+            if now == nil { now = await fetchCurrentProgram(timeout: 1) }
+            knownBuffer = now
+            if now == p {
+                await settle()
+                keypad([.softkey5], label: "keypad EXIT")
+                await sleep(Self.exitPause)
+                editRefused = false
+                return
+            }
+            if now == nil { break }
+            // Probably on another page (MIDI, for example): INTERNAL shows a program page and stores nothing.
+            if attempt == 0 {
+                await settle()
+                keypad([.internalBank], label: "keypad INTERNAL")
+                await sleep(0.3)
+            }
+        }
+        refuse("edit not taken")
+    }
+
+    /// The player picked a program on the ESQ-1 itself.
+    func bufferChangedOnESQ() { knownBuffer = nil }
+
+    private func refuse(_ why: String) {
+        knownBuffer = nil
+        editRefused = true
+        onEditRefused?()
+        error("The ESQ-1 did not accept the edit (\(why)). Press *EXIT* or INTERNAL on the ESQ-1, then edit again.")
     }
 
     func sendInternalBank(_ programs: [ESQ1Program]) async {
+        await flushEdits()
+        await settle()
+        knownBuffer = nil
         let msg = ESQ1Bank(name: "INT", programs: programs).allProgramDump(channel: channel)
         keypad([.internalBank], label: "keypad INTERNAL")
         await sleep(0.2)
@@ -154,7 +250,9 @@ final class ESQDevice: ObservableObject {
     /// Edit buffer + keypad WRITE, bank button, BANK n, SOFTKEY k (writes a cartridge slot).
     func writeEditBuffer(_ p: ESQ1Program, cart: ESQ1.Button, slot: Int) async {
         sendEditBuffer(p)
-        await sleep(0.3)
+        await flushEdits()
+        await settle()
+        knownBuffer = nil
         keypad([.write], label: "keypad WRITE")
         await sleep(0.2)
         keypad([cart, ESQ1.Button(rawValue: ESQ1.Button.bank1.rawValue + UInt8(slot / 10))!, .softkey(slot % 10)],
@@ -164,7 +262,13 @@ final class ESQDevice: ObservableObject {
 
     func programChange(_ program: Int, channel ch: Int? = nil) {
         let c = UInt8(((ch ?? channel) - 1) & 0x0F)
-        send([0xC0 | c, UInt8(program & 0x7F)], label: verboseLog ? "Program Change" : nil)
+        switch ops.last {   // the new program replaces a waiting edit or program change
+        case .edit?: ops.removeLast()
+        case .programChange(let m)? where m[0] == 0xC0 | c: ops.removeLast()
+        default: break
+        }
+        ops.append(.programChange([0xC0 | c, UInt8(program & 0x7F)]))
+        runOps()
     }
 
     func controlChange(_ cc: UInt8, _ v: Int, channel ch: Int) {

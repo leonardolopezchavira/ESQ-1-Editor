@@ -109,8 +109,16 @@ From Ensoniq's *ESQ-1 MIDI Implementation Specifications (Software v2.0)*, Appen
 
 Sequence data layout (Margus Kliimask, 2005): 9-byte header (length, bars, seq#-1, packet counter, time signature and loop, tempo), then 8 × 3-byte track headers (program 0-119; channel-1 | in-use bit4 | status bits 6-7; volume<<1), then events ending in `F3 00`.
 
+## Verified on a real ESQ-1 (2026-12-23, UM-ONE interface)
+
+- Reading the current program and the Internal bank, the automatic backup, choosing programs from the panel, and live edits through the edit buffer.
+- The ESQ-1 takes a Single Program Dump only while it shows a program bank page. It then opens WRITE PROGRAM / NEW NAME and ignores further dumps until *EXIT* (soft key 5) is pressed. The app reads each edit back and presses *EXIT* only when the edit arrived, because that soft key can select or store a program on other pages. If an edit is refused, the app shows INTERNAL on the ESQ-1 and tries once more, then asks you to press *EXIT*.
+- Messages that arrive within about 0.2 s of the ESQ-1's last answer are lost, so the app waits 0.4 s. A live edit takes about 0.8 s.
+- The ESQ-1 turns SysEx off at power-up: set ENABLE = KEYS+CT+PC+SS+SX each time.
+
 ## Not yet verified on real hardware
 
+- Storing programs in Internal, and all of Multi mode.
 - The exact encoding of a fresh empty sequence (use the sequence template to avoid this risk).
 - Whether a received sequence lands in SEQ 25 or in the first free slot. If Song Select picks the wrong one, select it by hand.
 - Whether the ESQ-1 honours CC 7 per track channel in MULTI mode.

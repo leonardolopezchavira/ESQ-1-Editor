@@ -113,6 +113,10 @@ final class AppModel: ObservableObject {
         device.midi.setBridge(bridgeEnabled)
         device.refreshPorts()
         device.onMessage = { [weak self] m, o in self?.incoming(m, origin: o) }
+        device.onEditRefused = { [weak self] in
+            self?.display = "EDIT NOT SENT - PRESS *EXIT* ON ESQ-1"
+            self?.panel.flash("EDIT NOT SENT - PRESS *EXIT* ON ESQ-1")
+        }
         device.onUnsolicitedSysEx = { [weak self] m in self?.unsolicited(m) }
         multiEdit = store.multi.slots[0]
         router.setup = multiEdit
@@ -194,6 +198,7 @@ final class AppModel: ObservableObject {
         if origin == .esq {
             // panel program change on the base channel: the ESQ-1 reporting its own change
             if st & 0xF0 == 0xC0, Int(st & 0x0F) + 1 == device.channel, m.count >= 2 {
+                device.bufferChangedOnESQ()
                 currentHardwareProgram = Int(m[1])
                 onProgramChanged?(Int(m[1]))
                 if runningMode == .multi { multiEdit.synths[selectedSynth == 0 ? 0 : 0].program = Int(m[1]); markMultiEdited() }
@@ -434,6 +439,7 @@ final class AppModel: ObservableObject {
         } else {
             seq = ESQ1SequenceData.empty(sequenceNumber: seqSlot, tempo: 120, tracks: tracks)
         }
+        await device.flushEdits()
         device.keypad([.stop, .seq], label: "keypad STOP, SEQ")
         await device.sleep(0.3)
         switch await device.uploadSequence(seq) {
