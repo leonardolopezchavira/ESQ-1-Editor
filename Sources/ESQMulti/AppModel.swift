@@ -481,6 +481,7 @@ final class AppModel: ObservableObject {
 
     func applyMultiAll() async {
         levelSent = [Int](repeating: -1, count: 9)
+        await device.settle()   // levels sent right after an answer are lost
         applyMixerLive()
         applyMultiPrograms()
     }
