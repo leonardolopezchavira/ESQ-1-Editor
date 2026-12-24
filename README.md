@@ -115,11 +115,11 @@ Sequence data layout (Margus Kliimask, 2005): 9-byte header (length, bars, seq#-
 - The ESQ-1 takes a Single Program Dump only while it shows a program bank page. It then opens WRITE PROGRAM / NEW NAME and ignores further dumps until *EXIT* (soft key 5) is pressed. The app reads each edit back and presses *EXIT* only when the edit arrived, because that soft key can select or store a program on other pages. If an edit is refused, the app shows INTERNAL on the ESQ-1 and tries once more, then asks you to press *EXIT*.
 - Messages that arrive within about 0.2 s of the ESQ-1's last answer are lost, so the app waits 0.4 s. A live edit takes about 0.8 s.
 - The ESQ-1 turns SysEx off at power-up: set ENABLE = KEYS+CT+PC+SS+SX each time.
-- Multi mode: uploading the 8-track sequence, reusing it after a restart, and changing a Synth's program. Existing sequences keep their notes. On a listening test, tracks set to BOTH or MIDI played and tracks set to LOCAL or SEQ were silent. CC 7 sets each track's volume separately, and the ESQ-1 stores it (0-63) in the selected sequence.
+- Multi mode: uploading the 8-track sequence, reusing it after a restart, and changing a Synth's program. Existing sequences keep their notes. On a listening test, tracks set to BOTH or MIDI played and tracks set to LOCAL or SEQ were silent. CC 7 sets each track's volume separately, and the ESQ-1 stores it (0-63) in the selected sequence. Splits and transpose through the app's mixer work from a MIDI controller input.
 
 ## Not yet verified on real hardware
 
-- Playing Multi mode through the app's mixer (levels, splits, transpose) and from the ESQ-1's keyboard, and restoring a sequence backup.
+- Playing the Multi mixer from the ESQ-1's own keyboard, and restoring a sequence backup.
 - The cartridge read: it relies on the ESQ-1 answering a current program request right after a soft key press. Raise "Cartridge read settle time" if programs come back wrong.
 - Writing to a cartridge uses the keypad WRITE sequence and checks the result; if the check fails, cartridge writing is turned off for the session.
 - Hi-Res resonance bit and hidden waves come from Unsoniq's manual and the SQ-80 wave list; they may do nothing on some ESQ-1 ROMs.
