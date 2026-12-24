@@ -184,6 +184,7 @@ final class ESQDevice: ObservableObject {
                 case .edit(let p): await pushEdit(p)
                 case .programChange(let m):
                     knownBuffer = nil
+                    await settle()
                     send(m, label: verboseLog ? "Program Change" : nil)
                     await sleep(Self.programChangePause)
                 }
