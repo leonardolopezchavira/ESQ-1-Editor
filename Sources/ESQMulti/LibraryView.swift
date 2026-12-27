@@ -55,38 +55,41 @@ struct LibraryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Picker("", selection: $ui.tab) { ForEach(LibTab.allCases) { Text($0.rawValue).tag($0) } }
-                    .pickerStyle(.segmented).labelsHidden().frame(width: 420)
+                KeyRow(selection: $ui.tab, options: LibTab.allCases.map { ($0, $0.rawValue.capitalized) })
                     .onChange(of: ui.tab) { old, new in
                         if old == .backups && new == .backups { ui.showSequenceBackups.toggle() }
                         ui.selectedBank = nil; ui.selectedSlot = nil
                     }
                 if ui.tab == .backups {
-                    Toggle("Sequence backups", isOn: $ui.showSequenceBackups).toggleStyle(.switch)
+                    Toggle("Sequence backups", isOn: $ui.showSequenceBackups).padding(.leading, 10)
                 }
                 Spacer()
                 tabMenu
             }
-            .padding(10)
-            Divider()
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            Groove()
             if ui.tab == .tags { tagsList } else {
-                HSplitView {
-                    bankList.frame(minWidth: 170, idealWidth: 190, maxWidth: 300)
-                    programGrid.frame(minWidth: 680, maxWidth: .infinity)
+                GeometryReader { g in      // the bank list gives way first, so the ten soft-key columns always fit
+                    HStack(spacing: 0) {
+                        bankList.frame(width: max(170, min(270, g.size.width - 600)))
+                        Face.groove.frame(width: 2)
+                        Face.edge.opacity(0.09).frame(width: 1)
+                        programGrid.frame(maxWidth: .infinity)
+                    }
                 }
             }
         }
         .sheet(item: Binding(get: { ui.writeTarget.map { WriteRef(ref: $0) } }, set: { ui.writeTarget = $0?.ref })) { w in
             VStack(alignment: .leading, spacing: 12) {
-                Text("Write edit buffer to \(m.label(w.ref))").font(.headline)
-                TextField("Name (6 characters)", text: $ui.writeName).frame(width: 200)
+                PageHeading("Write edit buffer to \(m.label(w.ref))")
+                TextField("Name (6 characters)", text: $ui.writeName).displayField().frame(width: 200)
                     .onChange(of: ui.writeName) { _, v in if v.count > 6 { ui.writeName = String(v.prefix(6)) } }
                 HStack {
                     Button("Cancel") { ui.writeTarget = nil }
                     Button("Write") { let r = w.ref; ui.writeTarget = nil; Task { await m.write(name: ui.writeName, to: r) } }
-                        .keyboardShortcut(.defaultAction)
+                        .keyboardShortcut(.defaultAction).buttonStyle(PanelButtonStyle(bone: true))
                 }
-            }.padding(20)
+            }.frame(minWidth: 280, alignment: .leading).sheetLook()
         }
     }
 
@@ -97,7 +100,7 @@ struct LibraryView: View {
     @ViewBuilder var tabMenu: some View {
         switch ui.tab {
         case .banks:
-            Menu("Bank") {
+            Menu {
                 Button("New Bank") { let b = store.addBank(name: "NEW BANK", programs: []); ui.selectedBank = b.id.uuidString }
                 Button("Import .syx…") { importSyx() }
                 if let b = currentBank {
@@ -115,9 +118,9 @@ struct LibraryView: View {
                         Button("Paste Whole Bank into Internal") { Task { await m.paste(at: .hardware(group: 0, index: 0)) } }.disabled(!isBankClip)
                     }
                 }
-            }.frame(width: 90)
+            } label: { menuLabel("Bank") }.menuKey()
         case .folders:
-            Menu("Folders") {
+            Menu {
                 Button("Add Folder…") { addFolder() }
                 ForEach(store.folders, id: \.self) { f in
                     Menu(f.lastPathComponent) {
@@ -126,9 +129,9 @@ struct LibraryView: View {
                     }
                 }
                 Button("Rescan") { store.rescanFolders() }
-            }.frame(width: 100)
+            } label: { menuLabel("Folders") }.menuKey()
         case .backups:
-            Menu("Backup") {
+            Menu {
                 if let b = currentBank, let e = store.backups.first(where: { $0.id == b.id }) {
                     Button("Export…") { exportBackup(e) }
                     if !e.isSequence {
@@ -137,9 +140,13 @@ struct LibraryView: View {
                     }
                 }
                 Button("Show Backups Folder") { NSWorkspace.shared.open(store.backupDir) }
-            }.frame(width: 100)
+            } label: { menuLabel("Backup") }.menuKey()
         case .tags: EmptyView()
         }
+    }
+
+    func menuLabel(_ t: String) -> some View {
+        HStack(spacing: 8) { Text(t); Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(Face.quiet) }
     }
 
     var isBankClip: Bool { if case .bank = m.clip { return true }; return false }
@@ -147,19 +154,17 @@ struct LibraryView: View {
     // MARK: Bank list
 
     var bankList: some View {
-        List(selection: Binding(get: { currentBank?.id }, set: { ui.selectedBank = $0; ui.selectedSlot = nil })) {
-            ForEach(visibleBanks) { b in
-                HStack {
-                    Image(systemName: icon(b.kind)).foregroundStyle(.secondary)
-                    if case .library(let id) = b.kind, ui.renaming == id {
-                        TextField("", text: $ui.renameText, onCommit: {
-                            if let i = store.banks.firstIndex(where: { $0.id == id }) { store.banks[i].name = String(ui.renameText.prefix(16)); store.save() }
-                            ui.renaming = nil
-                        })
-                    } else {
-                        Text(b.name).lineLimit(1)
-                    }
-                }.tag(b.id)
+        PanelList(items: visibleBanks, selection: currentBank?.id, select: { ui.selectedBank = $0.id; ui.selectedSlot = nil }) { b in
+            HStack(spacing: 9) {
+                Image(systemName: icon(b.kind)).font(.system(size: 12)).foregroundStyle(Face.quiet).frame(width: 18)
+                if case .library(let id) = b.kind, ui.renaming == id {
+                    TextField("", text: $ui.renameText, onCommit: {
+                        if let i = store.banks.firstIndex(where: { $0.id == id }) { store.banks[i].name = String(ui.renameText.prefix(16)); store.save() }
+                        ui.renaming = nil
+                    }).displayField()
+                } else {
+                    Text(b.name).lineLimit(1).help(b.name)
+                }
             }
         }
     }
@@ -183,7 +188,7 @@ struct LibraryView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(0..<((b.programs.count + 9) / 10), id: \.self) { row in
                             HStack(spacing: 6) {
-                                Text("\(row + 1)").font(.caption.monospaced()).foregroundStyle(.secondary).frame(width: 14)
+                                Text("\(row + 1)").foregroundStyle(Face.quiet).frame(width: 14)
                                 ForEach(0..<10, id: \.self) { col in
                                     let i = row * 10 + col
                                     if i < b.programs.count { cell(b, i) }
@@ -198,9 +203,9 @@ struct LibraryView: View {
                 .onKeyPress(.upArrow) { step(b, -10) }
                 .focusable()
             } else if currentBank != nil {
-                Text("Sequence backup: use Backup ▸ Export to save it as .syx.").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text("Sequence backup: use Backup ▸ Export to save it as .syx.").foregroundStyle(Face.quiet).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Text(emptyText).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(emptyText).foregroundStyle(Face.quiet).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }
@@ -229,15 +234,15 @@ struct LibraryView: View {
         let r = b.ref(i)
         let selected = ui.selectedSlot == i
         let playing: Bool = { if case .hardware(let g, let idx) = r { return m.currentHardwareProgram == g * 40 + idx }; return false }()
-        return VStack(spacing: 2) {
-            Text(p.trimmedName.isEmpty ? "------" : p.trimmedName)
-                .font(.system(size: 12, weight: .medium, design: .monospaced))
-                .foregroundStyle(playing ? Panel.accent : Panel.vfd)
-            Text(p.tag == .none ? " " : p.tag.label).font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary)
+        return VStack(spacing: 0) {
+            Text(p.trimmedName.isEmpty ? "------" : p.trimmedName).lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundStyle(playing ? Face.yellow : Face.vfd)
+            Text(p.tag == .none ? " " : p.tag.title).font(PanelAssets.small).foregroundStyle(Face.vfdQuiet)
         }
-        .frame(minWidth: 50, maxWidth: 62, minHeight: 40, maxHeight: 40)
-        .background(RoundedRectangle(cornerRadius: 4).fill(selected ? Panel.vfdDim : Panel.face))
-        .overlay(RoundedRectangle(cornerRadius: 4).stroke(selected ? Panel.vfd : Color.clear))
+        .frame(minWidth: 44, maxWidth: 76, minHeight: 46, maxHeight: 46)
+        .background(Glass())
+        .overlay(alignment: .bottom) { if selected { RedBar(height: 3).padding(.horizontal, 6).padding(.bottom, 3) } }
+        .contentShape(Rectangle())
         .onTapGesture(count: 2) { m.audition(r); onEdit() }
         .onTapGesture { ui.selectedSlot = i; m.audition(r) }
         .contextMenu {
@@ -270,21 +275,24 @@ struct LibraryView: View {
         return VStack(alignment: .leading) {
             HStack {
                 ForEach(ProgramTag.allCases) { t in
-                    Button(t.label) { ui.tagFilter = (ui.tagFilter == t) ? nil : t }
-                        .buttonStyle(.bordered).lit(ui.tagFilter == t, Panel.accent)
+                    Button(t.title) { ui.tagFilter = (ui.tagFilter == t) ? nil : t }
+                        .buttonStyle(PanelButtonStyle(on: ui.tagFilter == t))
                 }
-            }.padding(.horizontal)
-            List(filtered, id: \.0) { item in
+            }.padding(.horizontal, 14).padding(.vertical, 6)
+            ScrollView { LazyVStack(spacing: 0) { ForEach(filtered, id: \.0) { item in
                 HStack {
-                    Text(item.1.trimmedName).font(.system(.body, design: .monospaced)).frame(width: 90, alignment: .leading)
-                    Text(item.1.tag == .none ? "" : item.1.tag.label).foregroundStyle(Panel.accent).frame(width: 50)
-                    Text(item.2).foregroundStyle(.secondary)
+                    Text(item.1.trimmedName).foregroundStyle(Face.vfd).frame(width: 90, alignment: .leading)
+                    Text(item.1.tag == .none ? "" : item.1.tag.title).frame(width: 60, alignment: .leading)
+                    Text(item.2).foregroundStyle(Face.quiet)
                     Spacer()
-                    Button("Edit") { m.audition(item.0); onEdit() }.controlSize(.small)
+                    Button("Edit") { m.audition(item.0); onEdit() }.buttonStyle(PanelButtonStyle(small: true))
                 }
+                .padding(.horizontal, 12).frame(height: 32)
                 .contentShape(Rectangle())
                 .onTapGesture { m.audition(item.0) }
-            }
+                Face.vfd.opacity(0.1).frame(height: 1)
+            } }.padding(.vertical, 4) }
+            .background(Glass()).padding([.horizontal, .bottom], 14)
         }.padding(.top, 8)
     }
 
@@ -328,4 +336,9 @@ final class LibraryViewUI: ObservableObject {
     @Published var showSequenceBackups = false
     @Published var renameText = ""
     @Published var writeName = ""
+}
+
+private extension View {
+    /// A menu that looks like a key.
+    func menuKey() -> some View { menuStyle(.button).menuIndicator(.hidden).buttonStyle(PanelButtonStyle()).fixedSize() }
 }

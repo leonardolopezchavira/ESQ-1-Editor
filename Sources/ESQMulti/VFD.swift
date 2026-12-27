@@ -87,7 +87,7 @@ struct VFDLine: Equatable {
 struct VFDDisplay: View {
     var top: VFDLine
     var bottom: VFDLine
-    var color = Panel.vfd
+    var color = Face.vfd
 
     var body: some View {
         GeometryReader { g in

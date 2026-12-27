@@ -57,16 +57,16 @@ struct PluginContent: View {
             if unit.kind == .sat {
                 SatView(unit: unit, tick: tick)
             } else if let r = unit.refusal {
-                Text(r).font(.system(.title3, design: .monospaced)).foregroundStyle(Panel.vfd)
-                    .padding(40).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black)
+                Text(r).font(PanelAssets.label).foregroundStyle(Face.vfd).padding(24).background(Glass())
+                    .padding(40).frame(maxWidth: .infinity, maxHeight: .infinity).background(Steel())
             } else if let m = unit.model {
                 MainView()
                     .environmentObject(m)
                     .environmentObject(m.store)
                     .environmentObject(m.device)
             } else {
-                Text("INITIALIZING - PLEASE WAIT").font(.system(.body, design: .monospaced)).foregroundStyle(Panel.vfd)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black)
+                Text("INITIALIZING - PLEASE WAIT").font(PanelAssets.label).foregroundStyle(Face.vfd).padding(24).background(Glass())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Steel())
             }
         }
         .onReceive(timer) { _ in if unit.model == nil || unit.kind == .sat { tick += 1 } }
@@ -83,20 +83,22 @@ struct SatView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(unit.satStatus).font(.system(.body, design: .monospaced)).foregroundStyle(Panel.vfd)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(8).background(Color.black)
-            HStack(spacing: 6) {
+            Text(unit.satStatus).font(PanelAssets.body).foregroundStyle(Face.vfd)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(10).background(Glass())
+            HStack(spacing: 8) {
                 ForEach(0..<9, id: \.self) { i in
                     Button("\(i + 1)") { set(i, !value(i)) }
-                        .buttonStyle(.bordered).lit(value(i), Panel.accent)
+                        .buttonStyle(PanelButtonStyle(on: value(i)))
                         .help("Synth \(i + 1)")
                 }
             }
             Toggle("BYPASS ROUTING: send notes straight to the chosen Synths (no transpose, mute, solo or split)",
                    isOn: Binding(get: { value(9) }, set: { set(9, $0) }))
-            Text("Plays the chosen Synths of the ESQ-1 Editor (Multi) plug-in in this project.").font(.caption).foregroundStyle(.secondary)
+            Text("Plays the chosen Synths of the ESQ-1 Editor (Multi) plug-in in this project.").font(PanelAssets.small).foregroundStyle(Face.quiet)
         }
         .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .pageLook().background(Steel())
         .id(tick)
     }
 }

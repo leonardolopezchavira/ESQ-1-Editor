@@ -1,51 +1,6 @@
 import SwiftUI
 import AppKit
-import CoreText
 import ESQCore
-
-/// Colors of the front panel: worn near-black steel, bone lettering, the green display as
-/// the main light, and red only for what is selected.
-enum Face {
-    static let panel = Color(red: 0.110, green: 0.106, blue: 0.102)
-    static let bone = Color(red: 0.847, green: 0.812, blue: 0.741)
-    static let label = Color(red: 0.788, green: 0.761, blue: 0.710)
-    static let bright = Color(red: 1.0, green: 0.953, blue: 0.875)      // the label of a selected key
-    static let quiet = Color(red: 0.592, green: 0.561, blue: 0.510)
-    static let red = Color(red: 0.933, green: 0.227, blue: 0.173)
-    static let flow = Color(red: 0.651, green: 0.604, blue: 0.514)
-    static let tick = Color(red: 0.420, green: 0.396, blue: 0.357)
-    static let yellow = Color(red: 0.878, green: 0.722, blue: 0.282)    // the ESQ-1's Voice key
-    static let blue = Color(red: 0.353, green: 0.620, blue: 0.808)      // the ESQ-1's Multi key
-    static let led = Panel.vfd
-    static let vfdQuiet = Color(red: 0.302, green: 0.612, blue: 0.518)  // the display text of a muted Synth
-    static let groove = Color(red: 0.043, green: 0.039, blue: 0.039)
-    /// The light comes from the upper left: edges that face it catch this.
-    static let edge = Color(red: 1.0, green: 0.94, blue: 0.86)
-}
-
-/// The panel's typefaces and steel grain, bundled in the app's and the plug-in's Resources.
-enum PanelAssets {
-    private final class Token {}
-    private static let bundle = Bundle(for: Token.self)
-
-    /// Registers the typefaces for this process, once. Without them (`swift run`) the system font shows.
-    static let fontsReady: Bool = {
-        let urls = bundle.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts") ?? []
-        for u in urls { CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil) }
-        return !urls.isEmpty
-    }()
-
-    static let steel: NSImage? = bundle.url(forResource: "steel", withExtension: "png").flatMap { NSImage(contentsOf: $0) }
-
-    static func font(_ name: String, _ size: CGFloat) -> Font {
-        _ = fontsReady
-        return .custom(name, fixedSize: size)
-    }
-    static let label = font("BarlowCondensed-Medium", 18)
-    static let heading = font("Oswald-Medium", 18)
-    static let title = font("Oswald-SemiBold", 27)
-    static let titleLight = font("Oswald-Light", 27)
-}
 
 /// A panel key: black, or bone for the keys that store or change a value. A selected key
 /// sinks in and shows a red bar; a toggle has a green LED.
@@ -60,37 +15,15 @@ struct Cap: View {
     var height: CGFloat = 26
     var action: () -> Void
 
-    private var face: LinearGradient {
-        let colors: [Color]
-        if on { colors = [Color(red: 0.122, green: 0.102, blue: 0.098), Color(red: 0.165, green: 0.110, blue: 0.102)] }
-        else if bone { colors = [Color(red: 0.867, green: 0.831, blue: 0.761), Color(red: 0.725, green: 0.686, blue: 0.612)] }
-        else { colors = [Color(red: 0.227, green: 0.220, blue: 0.208), Color(red: 0.122, green: 0.114, blue: 0.110)] }
-        return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
-    }
-
     var body: some View {
         Button(action: action) {
-            let shape = RoundedRectangle(cornerRadius: 3)
             ZStack {
-                shape.fill(Color(red: 0.039, green: 0.035, blue: 0.035)).padding(-2)
-                    .shadow(color: on ? Face.red.opacity(0.35) : .black.opacity(0.6), radius: on ? 7 : 3, x: on ? 0 : 2, y: on ? 0 : 4)
-                if on {
-                    shape.fill(face.shadow(.inner(color: .black.opacity(0.75), radius: 2.5, x: 0, y: 3)))
-                } else {
-                    shape.fill(face.shadow(.inner(color: Face.edge.opacity(bone ? 0.55 : 0.17), radius: 0, x: 1, y: 1))
-                                   .shadow(.inner(color: .black.opacity(0.4), radius: 1, x: -1, y: -2)))
-                }
+                KeyFace(bone: bone, on: on)
                 if let stripe {
                     RoundedRectangle(cornerRadius: 1).fill(stripe).frame(width: width - 14, height: 4).offset(y: -height / 2 + 7)
                 }
-                if on {
-                    RoundedRectangle(cornerRadius: 1).fill(Face.red).frame(width: width - 14, height: 4)
-                        .shadow(color: Face.red.opacity(0.9), radius: 4.5).offset(y: height / 2 - 8)
-                }
-                if let led {
-                    Circle().fill(led ? Face.led : Face.groove).frame(width: 6, height: 6)
-                        .shadow(color: led ? Face.led.opacity(0.8) : .clear, radius: 3.5).offset(y: -height / 2 + 8)
-                }
+                if on { RedBar().frame(width: width - 14).offset(y: height / 2 - 8) }
+                if let led { Lamp(on: led).offset(y: -height / 2 + 8) }
                 if let arrowUp { Triangle(up: arrowUp).fill(Face.panel).frame(width: 16, height: 9) }
             }
             .frame(width: width, height: height)
@@ -130,38 +63,6 @@ struct SectionHeading: View {
     }
 }
 
-/// A line milled into the panel.
-struct Groove: View {
-    let width: CGFloat
-    var body: some View {
-        VStack(spacing: 0) { Face.groove.frame(height: 2); Face.edge.opacity(0.09).frame(height: 1) }.frame(width: width)
-    }
-}
-
-/// A display window: dark glass set into the panel, with a faint reflection.
-struct Glass: View {
-    var reflection = false
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 5)
-        shape.fill(LinearGradient(colors: [Color(red: 0.051, green: 0.071, blue: 0.063), Color(red: 0.020, green: 0.026, blue: 0.026)],
-                                  startPoint: .top, endPoint: .center)
-                .shadow(.inner(color: .black, radius: 6, x: 3, y: 5)))
-            .overlay {
-                if reflection {
-                    GeometryReader { g in
-                        Path { p in
-                            p.addLines([.zero, CGPoint(x: g.size.width * 0.29, y: 0), CGPoint(x: g.size.width * 0.24, y: g.size.height), CGPoint(x: 0, y: g.size.height)])
-                        }
-                        .fill(LinearGradient(colors: [Face.edge.opacity(0.055), Face.edge.opacity(0.018)], startPoint: .leading, endPoint: .trailing))
-                    }
-                    .clipShape(shape)
-                }
-            }
-            .overlay(shape.stroke(Color.black, lineWidth: 1))
-            .background(shape.fill(Face.edge.opacity(0.13)).padding(-1).offset(x: 1, y: 1))
-    }
-}
-
 extension View {
     func at(_ x: CGFloat, _ y: CGFloat) -> some View { position(x: x, y: y) }
 }
@@ -186,7 +87,6 @@ struct PanelView: View {
             let s = min(g.size.width / total.width, g.size.height / total.height)
             VStack(spacing: 0) {
                 ZStack(alignment: .topLeading) {
-                    steel
                     top
                     if mixerShown { multiSection } else { voiceSection; dataEntrySlider }
                     banks
@@ -199,10 +99,10 @@ struct PanelView: View {
             .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
             .offset(x: max(0, (g.size.width - total.width * s) / 2), y: max(0, (g.size.height - total.height * s) / 2))
         }
-        .background(Face.panel)
+        .background(Steel())
         .background(WindowFitter(aspect: Self.size.height / Self.size.width))
         .sheet(isPresented: $splitMap) {
-            VStack { SplitEditor(onClose: { splitMap = false }) }.padding(20).frame(width: 1000, height: 460)
+            VStack { SplitEditor(onClose: { splitMap = false }) }.sheetLook().frame(width: 1000, height: 480)
         }
     }
 
@@ -219,18 +119,6 @@ struct PanelView: View {
     /// The left edge of a section that starts at column k, and the right edge of the panel's content.
     static func left(_ k: Int) -> CGFloat { col(k) - pitch / 2 }
     static let rightEdge = col(11) + pitch / 2
-
-    var steel: some View {
-        ZStack {
-            Face.panel
-            if let img = PanelAssets.steel { Image(nsImage: img).resizable() }
-            LinearGradient(colors: [Face.edge.opacity(0.075), Face.edge.opacity(0.015), .black.opacity(0.3)],
-                           startPoint: UnitPoint(x: 0.3, y: 0), endPoint: UnitPoint(x: 0.7, y: 1))
-        }
-        .frame(width: Self.size.width, height: Self.size.height)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
 
     // MARK: Display and soft keys
 
@@ -257,7 +145,7 @@ struct PanelView: View {
             .frame(width: 200, alignment: .leading).position(x: 140, y: 244)
 
             Glass(reflection: true).frame(width: 1080, height: 130)
-                .shadow(color: Panel.vfd.opacity(0.09), radius: 23)
+                .shadow(color: Face.vfd.opacity(0.09), radius: 23)
                 .position(x: 580, y: 149)
             let lines = pm.lines()
             VFDDisplay(top: lines.0, bottom: lines.1)
@@ -359,8 +247,8 @@ struct PanelView: View {
             joint("AM", .prog(.am), 6)
             pageKey("Filter", .filter, 8, 1)
             pageKey("DCA 4", .dca4, 9, 1)
-            PanelLabel(text: "Left / Mono").frame(width: 100, alignment: .leading).at(Self.col(10) + 52, Self.row(0))
-            PanelLabel(text: "Right").frame(width: 100, alignment: .leading).at(Self.col(10) + 52, Self.row(2))
+            PanelLabel(text: "Left / Mono", color: Face.flow).frame(width: 100, alignment: .leading).at(Self.col(10) + 52, Self.row(0))
+            PanelLabel(text: "Right", color: Face.flow).frame(width: 100, alignment: .leading).at(Self.col(10) + 52, Self.row(2))
 
             ForEach(0..<3, id: \.self) { i in pageKey("LFO \(i + 1)", .lfo(i), 4 + i, 4) }
             ForEach(0..<4, id: \.self) { i in pageKey("Env \(i + 1)", .env(i), 4 + i, 5) }
@@ -397,16 +285,16 @@ struct PanelView: View {
         let x = Self.col(3 + i)
         let st = s.synths[i]
         let sel = m.selectedSynth == i
-        let c = s.isAudible(i) ? Panel.vfd : Face.vfdQuiet
+        let c = s.isAudible(i) ? Face.vfd : Face.vfdQuiet
         func underline(_ f: PanelModel.StripField) -> some View {
-            Rectangle().fill(sel && pm.stripField == f ? Panel.vfd : .clear).frame(height: 1.5).offset(y: 1)
+            Rectangle().fill(sel && pm.stripField == f ? Face.vfd : .clear).frame(height: 1.5).offset(y: 1)
         }
         func cell(_ text: String, _ r: Int, _ f: PanelModel.StripField?, boxed: Bool = false) -> some View {
             Button { pm.selectStrip(i, field: f) } label: {
                 Text(text).lineLimit(1).minimumScaleFactor(0.7)
                     .overlay(alignment: .bottom) { if let f { underline(f) } }
                     .padding(.horizontal, 4).padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 3).fill(boxed ? Panel.vfd.opacity(0.18) : .clear))
+                    .background(RoundedRectangle(cornerRadius: 3).fill(boxed ? Face.vfd.opacity(0.18) : .clear))
                     .frame(width: 84, height: 34)
                     .contentShape(Rectangle())
             }
@@ -426,7 +314,7 @@ struct PanelView: View {
                 Rectangle().fill(Face.red).frame(width: 50, height: 4).shadow(color: Face.red.opacity(0.9), radius: 4.5).position(x: x, y: 351)
             }
             Text("\(i + 1)").font(PanelAssets.heading).foregroundStyle(sel ? Face.bright : Face.label).at(x, 335)
-            if i > 0 { Rectangle().fill(Panel.vfd.opacity(0.22)).frame(width: 1, height: 138).position(x: x - Self.pitch / 2, y: 431) }
+            if i > 0 { Rectangle().fill(Face.vfd.opacity(0.22)).frame(width: 1, height: 138).position(x: x - Self.pitch / 2, y: 431) }
             Group {
                 cell(m.synthName(i, in: s), 0, nil, boxed: sel && pm.page == .multiProgram)
                 HStack(spacing: 0) {
@@ -479,27 +367,35 @@ struct FlowLines: Shape {
         func x(_ c: Int) -> CGFloat { PanelView.col(c) }
         let y = (0..<3).map { PanelView.row($0) }, mid = (y[0] + y[1]) / 2
         for r in y { l([(x(5) + 25, r), (x(7) - 25, r)]) }                                    // oscillators to DCAs
-        l([(x(7) + 25, y[0]), (x(7) + 34, y[0]), (x(8) - 34, y[1]), (x(8) - 25, y[1])])       // DCAs to the filter
+        l([(x(7) + 25, y[0]), (x(7) + 34, y[0]), (x(8) - 34, y[1] - 8), (x(8) - 25, y[1] - 8)])   // DCAs to the filter
         l([(x(7) + 25, y[1]), (x(8) - 25, y[1])])
-        l([(x(7) + 25, y[2]), (x(7) + 34, y[2]), (x(8) - 34, y[1])])
+        l([(x(7) + 25, y[2]), (x(7) + 34, y[2]), (x(8) - 34, y[1] + 8), (x(8) - 25, y[1] + 8)])
         l([(x(8) + 25, y[1]), (x(9) - 25, y[1])])
         l([(x(9) + 25, y[1] - 5), (x(9) + 38, y[1] - 5), (x(10) - 22, y[0]), (x(10) - 6, y[0])])   // outputs
         l([(x(9) + 25, y[1] + 5), (x(9) + 38, y[1] + 5), (x(10) - 22, y[2]), (x(10) - 6, y[2])])
-        l([(x(4), mid - 13), (x(4), y[0]), (x(5) - 36, y[0])])                                // Sync
-        l([(x(4), mid + 13), (x(4), y[1]), (x(5) - 36, y[1])])
-        l([(x(6), y[0]), (x(6), mid - 13)])                                                   // AM
-        l([(x(6), mid + 13), (x(6), y[1])])
+        l([(x(5) - 25, y[0]), (x(4), y[0]), (x(4), mid - 13)])                                // Osc 1 to Sync
+        l([(x(4), mid + 13), (x(4), y[1]), (x(5) - 25, y[1])])                                // Sync to Osc 2
+        l([(x(5) + 25, y[0] + 8), (x(6) - 40, y[0] + 8), (x(6) - 22, y[0] + 26)])             // Osc 1 to AM
+        l([(x(6) + 22, y[1] - 26), (x(6) + 40, y[1] - 8), (x(7) - 25, y[1] - 8)])             // AM to DCA 2
         return p
     }
 }
 
+/// The ESQ-1's arrows: Osc 1 drives Sync, which drives Osc 2; Osc 1 drives AM, which drives DCA 2.
 struct FlowArrows: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
-        for r in 0..<2 {
-            let x = PanelView.col(5) - 29, y = PanelView.row(r)
-            p.addLines([CGPoint(x: x, y: y), CGPoint(x: x - 10, y: y - 5), CGPoint(x: x - 10, y: y + 5)]); p.closeSubpath()
+        /// An arrowhead with its tip at (x, y), pointing along `angle` (0 = right, 90 = down).
+        func head(_ x: CGFloat, _ y: CGFloat, _ angle: CGFloat) {
+            let t = CGAffineTransform(translationX: x, y: y).rotated(by: angle * .pi / 180)
+            p.addLines([CGPoint(x: 0, y: 0), CGPoint(x: -12, y: -5.5), CGPoint(x: -9, y: 0), CGPoint(x: -12, y: 5.5)].map { $0.applying(t) })
+            p.closeSubpath()
         }
+        let y0 = PanelView.row(0), y1 = PanelView.row(1)
+        head(PanelView.col(5) - 60, y0, 180)
+        head(PanelView.col(5) - 48, y1, 0)
+        head(PanelView.col(6) - 28, y0 + 20, 45)
+        head(PanelView.col(6) + 38, y1 - 10, 45)
         return p
     }
 }

@@ -17,6 +17,19 @@ enum EditPage: Hashable, Identifiable {
         case .splitLayer: return "SPLIT/LAYER"
         }
     }
+    /// The name on a key, as on the front panel.
+    var title: String {
+        switch self {
+        case .env(let n): return "Env \(n + 1)"
+        case .lfo(let n): return "LFO \(n + 1)"
+        case .osc(let n): return "Osc \(n + 1)"
+        case .dca(let n): return "DCA \(n + 1)"
+        case .dca4: return "DCA 4"
+        case .filter: return "Filter"
+        case .modes: return "Modes"
+        case .splitLayer: return "Split / Layer"
+        }
+    }
     static let rows: [[EditPage]] = [
         [.env(0), .env(1), .env(2), .env(3), .lfo(0), .lfo(1), .lfo(2)],
         [.osc(0), .osc(1), .osc(2), .dca(0), .dca(1), .dca(2), .dca4],
@@ -31,11 +44,11 @@ struct EditorView: View {
         VStack(alignment: .leading, spacing: 10) {
             header
             pageButtons
-            Divider()
+            Groove()
             ScrollView {
                 HStack(alignment: .top, spacing: 24) {
-                    paramColumn.frame(width: 430)
-                    graph.frame(minWidth: 380, maxWidth: .infinity, minHeight: 280)
+                    paramColumn.frame(width: 410)
+                    graph.frame(minWidth: 300, maxWidth: .infinity, minHeight: 280)
                 }.padding(.top, 4)
             }
         }
@@ -48,29 +61,26 @@ struct EditorView: View {
     var header: some View {
         HStack(spacing: 12) {
             TextField("NAME", text: Binding(get: { m.edit.trimmedName }, set: { m.edit.name = $0; m.editChanged() }))
-                .font(.system(size: 22, weight: .semibold, design: .monospaced)).frame(width: 140)
-            Text(m.editOrigin.map { m.label($0) } ?? "edit buffer").foregroundStyle(.secondary)
-            if m.editIsModified { Text("EDITED").font(.caption.bold()).foregroundStyle(Panel.accent) }
+                .displayField().frame(width: 110)
+            Text(m.editOrigin.map { m.label($0) } ?? "Edit buffer").foregroundStyle(Face.quiet).lineLimit(1)
+            if m.editIsModified { Text("Edited").foregroundStyle(Face.yellow).fixedSize() }
             Spacer()
-            Picker("Tag", selection: Binding(get: { m.edit.tag }, set: { m.edit.tag = $0; m.editChanged() })) {
-                ForEach(ProgramTag.allCases) { Text($0.label).tag($0) }
-            }.frame(width: 140)
-            Button(m.comparing ? "COMPARE *C*" : "COMPARE") { m.toggleCompare() }.disabled(!m.editIsModified && !m.comparing)
-            Button("WRITE…") { ui.writeName = m.edit.trimmedName; ui.writeOpen = true }.buttonStyle(.borderedProminent).tint(Panel.accent)
-            Button("INIT") { m.edit = .initProgram(); m.editChanged() }
+            Text("Tag").foregroundStyle(Face.quiet)
+            PanelPicker(title: "Tag", selection: Binding(get: { m.edit.tag }, set: { m.edit.tag = $0; m.editChanged() }),
+                        options: ProgramTag.allCases.map { ($0, $0.title) })
+            Button("Compare") { m.toggleCompare() }.buttonStyle(PanelButtonStyle(on: m.comparing)).disabled(!m.editIsModified && !m.comparing)
+            Button("Write…") { ui.writeName = m.edit.trimmedName; ui.writeOpen = true }.buttonStyle(PanelButtonStyle(bone: true))
+            Button("Init") { m.edit = .initProgram(); m.editChanged() }
             Button("Get from ESQ-1") { Task { if let p = await m.device.fetchCurrentProgram() { m.edit = p; m.editOriginal = p } } }
         }
     }
 
     var pageButtons: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 9) {
             ForEach(EditPage.rows.indices, id: \.self) { r in
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     ForEach(EditPage.rows[r]) { p in
-                        Button(p.label) { ui.page = p }
-                            .buttonStyle(.bordered)
-                            .background(RoundedRectangle(cornerRadius: 5).fill(ui.page == p ? Panel.accent.opacity(0.85) : .clear))
-                            .foregroundStyle(ui.page == p ? Color.black : Color.primary)
+                        Button { ui.page = p } label: { Text(p.title).frame(minWidth: 52) }.buttonStyle(PanelButtonStyle(on: ui.page == p))
                     }
                 }
             }
@@ -96,7 +106,7 @@ struct EditorView: View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {
             ForEach(params, id: \.self) { p in
                 GridRow {
-                    Text(label(p)).font(.system(.body, design: .monospaced)).frame(width: 80, alignment: .leading)
+                    Text(label(p)).frame(width: 84, alignment: .leading)
                     ParamControl(param: p)
                 }
             }
@@ -123,47 +133,49 @@ struct EditorView: View {
 
     var writeSheet: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("WRITE PROGRAM").font(.headline)
-            TextField("Name", text: $ui.writeName).font(.system(.title3, design: .monospaced)).frame(width: 160)
+            PageHeading("Write program")
+            TextField("Name", text: $ui.writeName).displayField().frame(width: 160)
                 .onChange(of: ui.writeName) { _, v in if v.count > 6 { ui.writeName = String(v.prefix(6)) } }
-            Picker("Destination", selection: $ui.writeGroup) {
-                Text("ESQ-1 INTERNAL").tag(0)
-                if m.hardware[1] != nil { Text("CART A").tag(1) }
-                if m.hardware[2] != nil { Text("CART B").tag(2) }
-                Text("Library bank").tag(3)
-            }.frame(width: 320)
+            HStack {
+                Text("Destination").frame(width: 84, alignment: .leading)
+                PanelPicker(title: "Destination", selection: $ui.writeGroup, options: destinations, width: 230)
+            }
             if ui.writeGroup == 3 {
-                Picker("Bank", selection: $ui.writeLibrary) {
-                    ForEach(store.banks) { Text($0.name).tag(Optional($0.id)) }
-                }.frame(width: 320)
+                HStack {
+                    Text("Bank").frame(width: 84, alignment: .leading)
+                    PanelPicker(title: "Library bank", selection: $ui.writeLibrary, options: store.banks.map { (Optional($0.id), $0.name) }, width: 230)
+                }
             }
             HStack {
-                Text("Slot")
-                Picker("Bank", selection: Binding(get: { ui.writeSlot / 10 }, set: { ui.writeSlot = $0 * 10 + ui.writeSlot % 10 })) {
-                    ForEach(0..<4, id: \.self) { Text("BANK \($0 + 1)").tag($0) }
-                }.frame(width: 130)
-                Picker("Soft key", selection: Binding(get: { ui.writeSlot % 10 }, set: { ui.writeSlot = (ui.writeSlot / 10) * 10 + $0 })) {
-                    ForEach(0..<10, id: \.self) { i in Text("\(i)  \(targetName(i))").tag(i) }
-                }.frame(width: 170)
+                Text("Slot").frame(width: 84, alignment: .leading)
+                PanelPicker(title: "Bank", selection: Binding(get: { ui.writeSlot / 10 }, set: { ui.writeSlot = $0 * 10 + ui.writeSlot % 10 }),
+                            options: (0..<4).map { ($0, "Bank \($0 + 1)") }, width: 100)
+                PanelPicker(title: "Soft key", selection: Binding(get: { ui.writeSlot % 10 }, set: { ui.writeSlot = (ui.writeSlot / 10) * 10 + $0 }),
+                            options: (0..<10).map { ($0, "\($0)  \(targetName($0))") }, width: 122)
             }
-            Text("This replaces the program in that slot.").font(.caption).foregroundStyle(.secondary)
-            HStack {
+            Text("This replaces the program in that slot.").font(PanelAssets.small).foregroundStyle(Face.quiet)
+            HStack(spacing: 10) {
                 Button("Cancel") { ui.writeOpen = false }
                 Button("Write") {
                     ui.writeOpen = false
                     let r: ProgramRef = ui.writeGroup == 3 ? .library(bank: ui.writeLibrary ?? store.banks.first?.id ?? UUID(), index: ui.writeSlot)
                                                         : .hardware(group: ui.writeGroup, index: ui.writeSlot)
                     Task { await m.write(name: ui.writeName, to: r) }
-                }.keyboardShortcut(.defaultAction)
+                }.keyboardShortcut(.defaultAction).buttonStyle(PanelButtonStyle(bone: true))
                 .disabled(ui.writeGroup == 3 && store.banks.isEmpty)
             }
         }
-        .padding(20)
+        .frame(width: 340, alignment: .leading)
+        .sheetLook()
         .onAppear {
             if case .hardware(let g, let i) = m.editOrigin { ui.writeGroup = g; ui.writeSlot = i }
             if case .library(let b, let i) = m.editOrigin { ui.writeGroup = 3; ui.writeLibrary = b; ui.writeSlot = i }
             if ui.writeLibrary == nil { ui.writeLibrary = store.banks.first?.id }
         }
+    }
+
+    var destinations: [(Int, String)] {
+        [(0, "ESQ-1 Internal")] + (m.hardware[1] != nil ? [(1, "Cart A")] : []) + (m.hardware[2] != nil ? [(2, "Cart B")] : []) + [(3, "Library bank")]
     }
 
     func targetName(_ k: Int) -> String {
@@ -193,35 +205,29 @@ struct ParamControl: View {
         case .onOff:
             Toggle("", isOn: Binding(get: { value.wrappedValue != 0 }, set: { value.wrappedValue = $0 ? 1 : 0 })).labelsHidden()
         case .source:
-            Picker("", selection: value) { ForEach(0..<16, id: \.self) { Text(ESQ1Program.sourceNames[$0]).tag($0) } }
-                .labelsHidden().frame(width: 120)
+            PanelPicker(title: info.name, selection: value, options: (0..<16).map { ($0, ESQ1Program.sourceNames[$0]) }, width: 110)
         case .lfoWave:
-            Picker("", selection: value) { ForEach(0..<4, id: \.self) { Text(ESQ1Program.lfoWaveNames[$0]).tag($0) } }
-                .pickerStyle(.segmented).labelsHidden().frame(width: 220)
+            KeyRow(selection: value, options: (0..<4).map { ($0, ESQ1Program.lfoWaveNames[$0]) })
         case .wave:
-            HStack {
-                Picker("", selection: value) {
-                    ForEach(0...maxV, id: \.self) { w in Text(waveName(w)).tag(w) }
-                }.labelsHidden().frame(width: 140)
-                if w(value.wrappedValue) >= 32 { Text("hidden").font(.caption).foregroundStyle(Panel.accent) }
-                Button("Rename") { renameWave(value.wrappedValue) }.controlSize(.small).disabled(!m.hiddenWaves)
+            HStack(spacing: 10) {
+                PanelPicker(title: info.name, selection: value, options: (0...max(maxV, value.wrappedValue)).map { ($0, waveName($0)) }, width: 130)
+                if value.wrappedValue >= 32 { Text("hidden").font(PanelAssets.small).foregroundStyle(Face.yellow) }
+                Button("Rename") { renameWave(value.wrappedValue) }.disabled(!m.hiddenWaves)
             }
         case .program:
-            Stepper(value: value, in: 0...info.max) { Text(value.wrappedValue == 0 ? "OFF" : "\(value.wrappedValue)").monospacedDigit().frame(width: 40) }
+            PanelStepper(title: info.name, text: value.wrappedValue == 0 ? "OFF" : "\(value.wrappedValue)", value: value, range: 0...info.max)
         case .key:
-            Stepper(value: value, in: 0...127) { Text(ESQ1Program.noteName(value.wrappedValue)).monospacedDigit().frame(width: 40) }
+            PanelStepper(title: info.name, text: ESQ1Program.noteName(value.wrappedValue), value: value, range: 0...127)
         default:
-            HStack {
-                Slider(value: Binding(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = Int($0.rounded()) }),
-                       in: Double(info.min)...Double(maxV)).frame(width: 220)
-                Stepper("", value: value, in: info.min...maxV).labelsHidden()
-                Text(info.kind == .signed && value.wrappedValue > 0 ? "+\(value.wrappedValue)" : "\(value.wrappedValue)")
-                    .font(.system(.body, design: .monospaced)).frame(width: 36, alignment: .trailing)
+            HStack(spacing: 14) {
+                PanelSlider(title: info.name, value: Binding(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = Int($0.rounded()) }),
+                            range: Double(info.min)...Double(maxV)).frame(width: 200)
+                PanelStepper(title: info.name, text: info.kind == .signed && value.wrappedValue > 0 ? "+\(value.wrappedValue)" : "\(value.wrappedValue)",
+                             value: value, range: info.min...maxV)
             }
         }
     }
 
-    func w(_ v: Int) -> Int { v }
     func waveName(_ w: Int) -> String { store.waveNames[w] ?? (w < ESQ1Program.waveNames.count ? ESQ1Program.waveNames[w] : "WAVE\(w)") }
 
     func renameWave(_ w: Int) {
@@ -251,7 +257,7 @@ struct EnvelopeGraph: View {
             let scaleX = (g.size.width - 30) / max(totalT, 1)
             let maxL = max(15, L.map { abs($0) }.max() ?? 15)
             let midY = L.allSatisfy { $0 >= 0 } ? g.size.height - 20 : g.size.height / 2
-            let scaleY = (midY - 14) / CGFloat(maxL)
+            let scaleY = (midY - 36) / CGFloat(maxL)
             let xs: [CGFloat] = {
                 var x: CGFloat = 15; var r = [x]
                 for (i, t) in T.enumerated() { x += (i == 3 ? sustain : tw(t)) * scaleX; r.append(x) }
@@ -259,20 +265,20 @@ struct EnvelopeGraph: View {
             }()
             let pts = zip(xs, L).map { CGPoint(x: $0, y: midY - CGFloat($1) * scaleY) }
             ZStack {
-                RoundedRectangle(cornerRadius: 6).fill(Color.black)
+                Glass()
                 Path { path in path.move(to: CGPoint(x: 10, y: midY)); path.addLine(to: CGPoint(x: g.size.width - 10, y: midY)) }
-                    .stroke(Panel.vfdDim, lineWidth: 1)
-                Path { path in path.addLines(pts) }.stroke(Panel.vfd, lineWidth: 2)
+                    .stroke(Face.vfdDim, lineWidth: 1)
+                Path { path in path.addLines(pts) }.stroke(Face.vfd, lineWidth: 2)
                 ForEach(1..<4, id: \.self) { i in
-                    Circle().fill(Panel.accent).frame(width: 12, height: 12).position(pts[i])
+                    Circle().fill(Face.bone).frame(width: 12, height: 12).position(pts[i])
                         .gesture(DragGesture().onChanged { v in drag(stage: i, v, scaleY: scaleY, midY: midY, scaleX: scaleX, xs: xs) })
                 }
-                Circle().fill(Panel.accent).frame(width: 12, height: 12).position(pts[5])
+                Circle().fill(Face.bone).frame(width: 12, height: 12).position(pts[5])
                     .gesture(DragGesture().onChanged { v in
                         let t = invTw(max(0, (v.location.x - xs[4]) / scaleX)); m.edit[.env(env, .t4)] = t; m.editChanged()
                     })
                 Text("ENV\(env + 1)   drag the handles: across = time, up/down = level")
-                    .font(.caption.monospaced()).foregroundStyle(.secondary).position(x: g.size.width / 2, y: 10)
+                    .font(PanelAssets.small).foregroundStyle(Face.vfdQuiet).position(x: g.size.width / 2, y: 14)
             }
         }
     }
@@ -298,15 +304,15 @@ struct FilterGraph: View {
             let w = g.size.width - 20, h = g.size.height - 30
             let cx = 10 + f * (w - 70), baseY = 20 + h * 0.35
             ZStack {
-                RoundedRectangle(cornerRadius: 6).fill(Color.black)
+                Glass()
                 Path { p in
                     p.move(to: CGPoint(x: 10, y: baseY))
                     let peak = baseY - r * h * 0.32
                     p.addLine(to: CGPoint(x: max(10, cx - 30), y: baseY))
                     p.addQuadCurve(to: CGPoint(x: cx, y: peak), control: CGPoint(x: cx - 8, y: baseY))
                     p.addQuadCurve(to: CGPoint(x: min(w + 10, cx + 60), y: 20 + h), control: CGPoint(x: cx + 10, y: baseY))
-                }.stroke(Panel.vfd, lineWidth: 2)
-                Circle().fill(Panel.accent).frame(width: 14, height: 14).position(x: cx, y: baseY - r * h * 0.32)
+                }.stroke(Face.vfd, lineWidth: 2)
+                Circle().fill(Face.bone).frame(width: 14, height: 14).position(x: cx, y: baseY - r * h * 0.32)
                     .gesture(DragGesture().onChanged { v in
                         m.edit[.prog(.freq)] = Int(((v.location.x - 10) / (w - 70) * 127).rounded())
                         let rr = Int(((baseY - v.location.y) / (h * 0.32) * CGFloat(maxRes)).rounded())
@@ -315,10 +321,10 @@ struct FilterGraph: View {
                     })
                 VStack {
                     Text("FILTER  FREQ \(m.edit[.prog(.freq)])  RES \(m.hiResFilter ? m.edit.resonanceHiRes : m.edit[.prog(.res)])  KEYBD \(m.edit[.prog(.keybd)])")
-                        .font(.caption.monospaced()).foregroundStyle(.secondary).padding(.top, 4)
+                        .font(PanelAssets.small).foregroundStyle(Face.vfdQuiet).padding(.top, 4)
                     Spacer()
                     if m.hiResFilter && m.edit.resonanceHiRes > 31 {
-                        Text("Hi-Res resonance above 31: turn your monitors down.").font(.caption).foregroundStyle(.orange).padding(6)
+                        Text("Hi-Res resonance above 31: turn your monitors down.").font(PanelAssets.small).foregroundStyle(.orange).padding(6)
                     }
                 }
             }
@@ -337,7 +343,7 @@ struct LFOGraph: View {
             let l1 = Double(m.edit[.lfo(lfo, .l1)]) / 63, l2 = Double(m.edit[.lfo(lfo, .l2)]) / 63
             let w = g.size.width - 20, h = (g.size.height - 30) / 2
             ZStack {
-                RoundedRectangle(cornerRadius: 6).fill(Color.black)
+                Glass()
                 Path { p in
                     var seed: UInt64 = 7
                     for i in 0...400 {
@@ -354,9 +360,9 @@ struct LFOGraph: View {
                         let pt = CGPoint(x: 10 + x * w, y: 15 + h - y * amp * h * 0.9)
                         if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
                     }
-                }.stroke(Panel.vfd, lineWidth: 1.5)
+                }.stroke(Face.vfd, lineWidth: 1.5)
                 Text("LFO\(lfo + 1)  \(ESQ1Program.lfoWaveNames[wave])  L1→L2 over DELAY")
-                    .font(.caption.monospaced()).foregroundStyle(.secondary).position(x: g.size.width / 2, y: 10)
+                    .font(PanelAssets.small).foregroundStyle(Face.vfdQuiet).position(x: g.size.width / 2, y: 14)
             }
         }
     }
