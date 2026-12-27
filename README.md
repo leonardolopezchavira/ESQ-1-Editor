@@ -33,7 +33,7 @@ git tag v1.0
 git push origin v1.0
 ```
 
-GitHub then builds `ESQ-1-Editor-1.0.dmg` and attaches it to a new release, with the text of `RELEASE_NOTES.md`. Update that file first.
+GitHub then builds `ESQ-1-Editor-1.0.dmg` and attaches it to a new release, with the text of `RELEASE_NOTES.md`. Update that file first. Publishing a release with a new tag on the GitHub website does the same.
 
 This code runs only on Apple platforms, because it uses SwiftUI, CoreMIDI and Audio Units. A separate Windows version is planned; `windows` holds its first test programs.
 
