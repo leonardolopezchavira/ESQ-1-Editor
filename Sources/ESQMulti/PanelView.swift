@@ -244,7 +244,7 @@ struct PanelView: View {
 
             ForEach(0..<10, id: \.self) { k in
                 Cap(name: "Soft key \(k + 1)", width: 58) { pm.softKey(k) }
-                    .opacity(pm.softKeyActive(k) ? 1 : 0.5)
+                    .compositingGroup().opacity(pm.softKeyActive(k) ? 1 : 0.5)
                     .at(Self.softKeyX(k), k < 5 ? 54 : 244)
             }
 
@@ -562,7 +562,7 @@ struct DataSlider: View {
     var body: some View {
         GeometryReader { g in
             FaderFace(position: CGFloat(value ?? 0), ticks: 13, tickWidth: 58, knob: CGSize(width: 40, height: 44))
-                .opacity(value == nil ? 0.45 : 1)
+                .compositingGroup().opacity(value == nil ? 0.45 : 1)
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged { d in
                     onChange(max(0, min(1, 1 - (d.location.y - 22) / (g.size.height - 44))))
