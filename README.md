@@ -1,6 +1,6 @@
 # ESQ-1 Editor
 
-A Mac app for the Ensoniq ESQ-1 (and SQ-80) that recreates Unsoniq: a librarian and program editor (Basic mode), and a 9-part multitimbral mixer (Multi mode).
+A Mac app for the Ensoniq ESQ-1 (and SQ-80): a librarian and program editor (Basic mode), and a 9-part multitimbral mixer (Multi mode).
 
 ![The Panel page](docs/panel.jpg)
 
