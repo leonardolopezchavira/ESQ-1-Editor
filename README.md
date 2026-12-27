@@ -151,7 +151,7 @@ Tested against it: startup with cartridge read and backups, live edits, WRITE to
 - `Sources/ESQSelfTest`: protocol self-test.
 - `Sources/FakeESQ`: virtual ESQ-1 for testing.
 - `Plugin`: the AUv3 extension (built by `build-plugin.sh` with the app's model and views).
-- `Resources`: the panel's typefaces and brushed metal texture, copied into the app and the plug-ins.
+- `Resources`: the panel's typefaces and brushed metal texture, copied into the app and the plug-ins, and the app icon.
 
 ## License
 

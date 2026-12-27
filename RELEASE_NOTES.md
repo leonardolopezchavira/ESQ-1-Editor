@@ -1,4 +1,9 @@
-The first release of ESQ-1 Editor: a librarian, program editor and 9-part multitimbral mixer for the Ensoniq ESQ-1, with Audio Unit plug-ins.
+ESQ-1 Editor is a librarian, program editor and 9-part multitimbral mixer for the Ensoniq ESQ-1, with Audio Unit plug-ins.
+
+## New in 0.9.1
+
+- The app has its own icon. Everything else is the same as in 0.9.
+
 
 ## What it does
 
