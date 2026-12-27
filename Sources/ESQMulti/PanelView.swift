@@ -1,50 +1,105 @@
 import SwiftUI
 import AppKit
+import CoreText
 import ESQCore
 
-/// Colors of the front panel (after the ESQ-1 and the sq80-remake panel look).
+/// Colors of the front panel: worn near-black steel, bone lettering, the green display as
+/// the main light, and red only for what is selected.
 enum Face {
-    static let panel = Color(red: 0.188, green: 0.188, blue: 0.192)
-    static let section = Color(red: 0.232, green: 0.232, blue: 0.236)
-    static let group = Color(red: 0.255, green: 0.255, blue: 0.26)
-    static let lit = Color(red: 0.55, green: 0.55, blue: 0.56)
-    static let label = Color(red: 0.92, green: 0.92, blue: 0.92)
-    static let flow = Color(red: 0.96, green: 0.82, blue: 0.36)
-    static let yellow = Color(red: 0.98, green: 0.84, blue: 0.33)
-    static let cream = Color(red: 0.90, green: 0.90, blue: 0.88)
-    static let blue = Color(red: 0.32, green: 0.66, blue: 0.86)
-    static let softKey = Color(red: 0.70, green: 0.70, blue: 0.70)
-    static let black = Color(red: 0.12, green: 0.12, blue: 0.125)
-    static let led = Color(red: 0.40, green: 0.95, blue: 0.75)
+    static let panel = Color(red: 0.110, green: 0.106, blue: 0.102)
+    static let bone = Color(red: 0.847, green: 0.812, blue: 0.741)
+    static let label = Color(red: 0.788, green: 0.761, blue: 0.710)
+    static let bright = Color(red: 1.0, green: 0.953, blue: 0.875)      // the label of a selected key
+    static let quiet = Color(red: 0.592, green: 0.561, blue: 0.510)
+    static let red = Color(red: 0.933, green: 0.227, blue: 0.173)
+    static let flow = Color(red: 0.651, green: 0.604, blue: 0.514)
+    static let tick = Color(red: 0.420, green: 0.396, blue: 0.357)
+    static let yellow = Color(red: 0.878, green: 0.722, blue: 0.282)    // the ESQ-1's Voice key
+    static let blue = Color(red: 0.353, green: 0.620, blue: 0.808)      // the ESQ-1's Multi key
+    static let led = Panel.vfd
+    static let vfdQuiet = Color(red: 0.302, green: 0.612, blue: 0.518)  // the display text of a muted Synth
+    static let groove = Color(red: 0.043, green: 0.039, blue: 0.039)
+    /// The light comes from the upper left: edges that face it catch this.
+    static let edge = Color(red: 1.0, green: 0.94, blue: 0.86)
 }
 
-/// A flat panel button cap with an optional LED.
+/// The panel's typefaces and steel grain, bundled in the app's and the plug-in's Resources.
+enum PanelAssets {
+    private final class Token {}
+    private static let bundle = Bundle(for: Token.self)
+
+    /// Registers the typefaces for this process, once. Without them (`swift run`) the system font shows.
+    static let fontsReady: Bool = {
+        let urls = bundle.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts") ?? []
+        for u in urls { CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil) }
+        return !urls.isEmpty
+    }()
+
+    static let steel: NSImage? = bundle.url(forResource: "steel", withExtension: "png").flatMap { NSImage(contentsOf: $0) }
+
+    static func font(_ name: String, _ size: CGFloat) -> Font {
+        _ = fontsReady
+        return .custom(name, fixedSize: size)
+    }
+    static let label = font("BarlowCondensed-Medium", 18)
+    static let heading = font("Oswald-Medium", 18)
+    static let title = font("Oswald-SemiBold", 27)
+    static let titleLight = font("Oswald-Light", 27)
+}
+
+/// A panel key: black, or bone for the keys that store or change a value. A selected key
+/// sinks in and shows a red bar; a toggle has a green LED.
 struct Cap: View {
-    var color: Color = Face.black
+    let name: String
+    var bone = false
+    var on = false
     var led: Bool? = nil
-    var width: CGFloat = 44
-    var height: CGFloat = 22
+    var stripe: Color? = nil
+    var arrowUp: Bool? = nil
+    var width: CGFloat = 50
+    var height: CGFloat = 26
     var action: () -> Void
+
+    private var face: LinearGradient {
+        let colors: [Color]
+        if on { colors = [Color(red: 0.122, green: 0.102, blue: 0.098), Color(red: 0.165, green: 0.110, blue: 0.102)] }
+        else if bone { colors = [Color(red: 0.867, green: 0.831, blue: 0.761), Color(red: 0.725, green: 0.686, blue: 0.612)] }
+        else { colors = [Color(red: 0.227, green: 0.220, blue: 0.208), Color(red: 0.122, green: 0.114, blue: 0.110)] }
+        return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
+    }
 
     var body: some View {
         Button(action: action) {
+            let shape = RoundedRectangle(cornerRadius: 3)
             ZStack {
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(LinearGradient(colors: [color.opacity(0.98), color.opacity(0.78)], startPoint: .top, endPoint: .bottom))
-                RoundedRectangle(cornerRadius: 3).stroke(Color.black.opacity(0.6), lineWidth: 0.8)
-                RoundedRectangle(cornerRadius: 3).inset(by: 1.5).stroke(Color.white.opacity(0.08), lineWidth: 0.8)
-                if let led {
-                    Circle().fill(led ? Face.led : Color.black.opacity(0.55))
-                        .frame(width: 4.5, height: 4.5)
-                        .shadow(color: led ? Face.led : .clear, radius: 3)
-                        .offset(y: -height / 2 + 6)
+                shape.fill(Color(red: 0.039, green: 0.035, blue: 0.035)).padding(-2)
+                    .shadow(color: on ? Face.red.opacity(0.35) : .black.opacity(0.6), radius: on ? 7 : 3, x: on ? 0 : 2, y: on ? 0 : 4)
+                if on {
+                    shape.fill(face.shadow(.inner(color: .black.opacity(0.75), radius: 2.5, x: 0, y: 3)))
+                } else {
+                    shape.fill(face.shadow(.inner(color: Face.edge.opacity(bone ? 0.55 : 0.17), radius: 0, x: 1, y: 1))
+                                   .shadow(.inner(color: .black.opacity(0.4), radius: 1, x: -1, y: -2)))
                 }
+                if let stripe {
+                    RoundedRectangle(cornerRadius: 1).fill(stripe).frame(width: width - 14, height: 4).offset(y: -height / 2 + 7)
+                }
+                if on {
+                    RoundedRectangle(cornerRadius: 1).fill(Face.red).frame(width: width - 14, height: 4)
+                        .shadow(color: Face.red.opacity(0.9), radius: 4.5).offset(y: height / 2 - 8)
+                }
+                if let led {
+                    Circle().fill(led ? Face.led : Face.groove).frame(width: 6, height: 6)
+                        .shadow(color: led ? Face.led.opacity(0.8) : .clear, radius: 3.5).offset(y: -height / 2 + 8)
+                }
+                if let arrowUp { Triangle(up: arrowUp).fill(Face.panel).frame(width: 16, height: 9) }
             }
             .frame(width: width, height: height)
-            .shadow(color: .black.opacity(0.55), radius: 1.5, x: 0, y: 2)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+        .accessibilityLabel(name)
+        .accessibilityValue(led.map { $0 ? "On" : "Off" } ?? "")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -57,16 +112,65 @@ struct PressStyle: ButtonStyle {
 struct PanelLabel: View {
     let text: String
     var color: Color = Face.label
-    var size: CGFloat = 13
-    var body: some View { Text(text).font(.system(size: size, weight: .regular)).foregroundStyle(color).fixedSize() }
+    var body: some View { Text(text).font(PanelAssets.label).tracking(0.3).foregroundStyle(color).fixedSize() }
+}
+
+/// A section name over an engraved line, from x0 to x1.
+struct SectionHeading: View {
+    let text: String
+    let x0: CGFloat, x1: CGFloat
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Text(text).font(PanelAssets.heading).tracking(2.5).foregroundStyle(Face.bone).fixedSize()
+                .frame(width: x1 - x0, alignment: .leading).position(x: (x0 + x1) / 2, y: 295)
+                .accessibilityAddTraits(.isHeader)
+            Groove(width: x1 - x0).position(x: (x0 + x1) / 2, y: 315)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// A line milled into the panel.
+struct Groove: View {
+    let width: CGFloat
+    var body: some View {
+        VStack(spacing: 0) { Face.groove.frame(height: 2); Face.edge.opacity(0.09).frame(height: 1) }.frame(width: width)
+    }
+}
+
+/// A display window: dark glass set into the panel, with a faint reflection.
+struct Glass: View {
+    var reflection = false
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 5)
+        shape.fill(LinearGradient(colors: [Color(red: 0.051, green: 0.071, blue: 0.063), Color(red: 0.020, green: 0.026, blue: 0.026)],
+                                  startPoint: .top, endPoint: .center)
+                .shadow(.inner(color: .black, radius: 6, x: 3, y: 5)))
+            .overlay {
+                if reflection {
+                    GeometryReader { g in
+                        Path { p in
+                            p.addLines([.zero, CGPoint(x: g.size.width * 0.29, y: 0), CGPoint(x: g.size.width * 0.24, y: g.size.height), CGPoint(x: 0, y: g.size.height)])
+                        }
+                        .fill(LinearGradient(colors: [Face.edge.opacity(0.055), Face.edge.opacity(0.018)], startPoint: .leading, endPoint: .trailing))
+                    }
+                    .clipShape(shape)
+                }
+            }
+            .overlay(shape.stroke(Color.black, lineWidth: 1))
+            .background(shape.fill(Face.edge.opacity(0.13)).padding(-1).offset(x: 1, y: 1))
+    }
 }
 
 extension View {
     func at(_ x: CGFloat, _ y: CGFloat) -> some View { position(x: x, y: y) }
 }
 
-/// The whole front panel, drawn in a 1160 × 800 design space and scaled to fit,
+/// The whole front panel, drawn in a 1160 × 792 design space and scaled to fit,
 /// (KeyboardStrip below is kept for later but not shown.)
+///
+/// Everything below the display sits on one grid: 12 columns, half a soft-key spacing apart,
+/// so the soft keys fall on every second column, and six rows.
 struct PanelView: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var pm: PanelModel
@@ -82,7 +186,7 @@ struct PanelView: View {
             let s = min(g.size.width / total.width, g.size.height / total.height)
             VStack(spacing: 0) {
                 ZStack(alignment: .topLeading) {
-                    Face.panel
+                    steel
                     top
                     if mixerShown { multiSection } else { voiceSection; dataEntrySlider }
                     banks
@@ -104,34 +208,57 @@ struct PanelView: View {
 
     var mixerShown: Bool { m.runningMode == .multi && pm.showMixer }
 
-    // MARK: Display and soft keys
+    // MARK: Grid
 
-    static let charX: CGFloat = 80, charW: CGFloat = 1003 / 40
+    static let charX: CGFloat = 66, charW: CGFloat = 1003 / 40
+    static let pitch = charW * 3.5
 
     static func softKeyX(_ k: Int) -> CGFloat { charX + (CGFloat(PanelModel.fieldCols[k % 5]) + 3.5) * charW }
+    static func col(_ k: Int) -> CGFloat { softKeyX(0) + CGFloat(k - 2) * pitch }
+    static func row(_ r: Int) -> CGFloat { 366 + 70 * CGFloat(r) }
+    /// The left edge of a section that starts at column k, and the right edge of the panel's content.
+    static func left(_ k: Int) -> CGFloat { col(k) - pitch / 2 }
+    static let rightEdge = col(11) + pitch / 2
+
+    var steel: some View {
+        ZStack {
+            Face.panel
+            if let img = PanelAssets.steel { Image(nsImage: img).resizable() }
+            LinearGradient(colors: [Face.edge.opacity(0.075), Face.edge.opacity(0.015), .black.opacity(0.3)],
+                           startPoint: UnitPoint(x: 0.3, y: 0), endPoint: UnitPoint(x: 0.7, y: 1))
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: Display and soft keys
 
     var top: some View {
         ZStack(alignment: .topLeading) {
-            HStack(spacing: 6) {
-                Text("ESQ-1").font(.system(size: 30, weight: .light)).tracking(2)
-                Text("EDITOR").font(.system(size: 30, weight: .ultraLight)).tracking(3)
+            HStack(spacing: 7) {
+                Text("ESQ-1").font(PanelAssets.title).foregroundStyle(Face.bone)
+                Text("EDITOR").font(PanelAssets.titleLight).foregroundStyle(Face.quiet)
             }
-            .foregroundStyle(Color(white: 0.62)).fixedSize().position(x: 125, y: 57)
+            .tracking(1.6).fixedSize().frame(width: 200, alignment: .leading).position(x: 140, y: 53)
 
             ForEach(0..<10, id: \.self) { k in
-                Cap(color: pm.softKeyActive(k) ? Face.softKey : Face.softKey.opacity(0.55)) { pm.softKey(k) }
-                    .at(Self.softKeyX(k), k < 5 ? 57 : 239)
+                Cap(name: "Soft key \(k + 1)", width: 58) { pm.softKey(k) }
+                    .opacity(pm.softKeyActive(k) ? 1 : 0.5)
+                    .at(Self.softKeyX(k), k < 5 ? 54 : 244)
             }
 
-            HStack(spacing: 8) {
-                Circle().fill(m.ready ? Face.led : Color.orange).frame(width: 7, height: 7)
-                Text(m.ready ? "\(m.runningMode.rawValue.uppercased()) MODE" : "CONNECTING").font(.system(size: 13, weight: .medium)).tracking(1.5)
+            HStack(spacing: 9) {
+                Circle().fill(m.ready ? Face.led : Color.orange).frame(width: 8, height: 8)
+                    .shadow(color: (m.ready ? Face.led : Color.orange).opacity(0.8), radius: 3.5)
+                PanelLabel(text: m.ready ? "\(m.runningMode.rawValue.capitalized) mode" : "Connecting")
                 if m.busy { ProgressView().controlSize(.mini) }
             }
-            .foregroundStyle(Color(white: 0.6)).fixedSize().position(x: 125, y: 290)
-                        RoundedRectangle(cornerRadius: 7).fill(Color(white: 0.03))
-                .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black, lineWidth: 3))
-                .frame(width: 1085, height: 128).position(x: 579.5, y: 148)
+            .frame(width: 200, alignment: .leading).position(x: 140, y: 244)
+
+            Glass(reflection: true).frame(width: 1080, height: 130)
+                .shadow(color: Panel.vfd.opacity(0.09), radius: 23)
+                .position(x: 580, y: 149)
             let lines = pm.lines()
             VFDDisplay(top: lines.0, bottom: lines.1)
                 .frame(width: 1003, height: 96).position(x: Self.charX + 501.5, y: 148)
@@ -141,55 +268,38 @@ struct PanelView: View {
     // MARK: BANKS
 
     var banks: some View {
-        let multiBanks = mixerShown
+        let multi = mixerShown
+        let gSel = multi ? (pm.page == .multiProgram ? pm.group : pm.multiLetter) : pm.group
+        let bSel = multi ? (pm.page == .multiProgram ? pm.bank : pm.multiNumber) : pm.bank
         return ZStack(alignment: .topLeading) {
-            Face.group.frame(width: 159, height: 198).clipShape(RoundedRectangle(cornerRadius: 5)).position(x: 115.5, y: 619)
-            Face.group.frame(width: 80, height: 70).clipShape(RoundedRectangle(cornerRadius: 5)).position(x: 155.5, y: 488)
-
-            // highlight boxes
-            let gSel = multiBanks ? (pm.page == .multiProgram ? pm.group : pm.multiLetter) : pm.group
-            let bSel = multiBanks ? (pm.page == .multiProgram ? pm.bank : pm.multiNumber) : pm.bank
-            let groupY: [CGFloat] = multiBanks ? [555, 621, 688] : [688, 555, 621]   // A B C, or INT CART A CART B
-            hl(76, groupY[gSel], Face.lit)
-            hl(156, 488 + CGFloat(bSel) * 66.7, Face.lit)
-            if !multiBanks { hl(76, 488, Color(red: 0.55, green: 0.48, blue: 0.24)) }
-            if multiBanks { hl(76, 422, Color(red: 0.25, green: 0.45, blue: 0.58)) }
-            if pm.isWritePage { hl(156, 355, Face.lit) }
-
-            button("Compare", 76, 355, led: mixerShown ? m.multiComparing : m.comparing) { pm.compareButton() }
-            button("Write", 156, 355, color: Face.cream) { pm.writeButton() }
-            button("Multi", 76, 422, color: Face.blue) {
+            SectionHeading(text: "BANKS", x0: Self.left(0), x1: Self.left(2) - 18)
+            key("Compare", 0, 0, led: multi ? m.multiComparing : m.comparing) { pm.compareButton() }
+            key("Write", 1, 0, bone: true, on: pm.isWritePage) { pm.writeButton() }
+            key("Multi", 0, 1, on: multi, stripe: Face.blue) {
                 if m.runningMode == .multi { pm.showMixer = true; pm.page = .multiSetups } else { askRestartInMulti() }
             }
-            button("Setup", 156, 422, color: Color(white: 0.36)) { openSetup() }
-            button("Voice", 76, 488, color: Face.yellow) {
+            key("Setup", 1, 1) { openSetup() }
+            key("Voice", 0, 2, on: !multi, stripe: Face.yellow) {
                 pm.showMixer = false
                 if case .param = pm.page {} else { pm.page = .select }
             }
-            ForEach(0..<4, id: \.self) { b in
-                button("\(b + 1)", 156, 488 + CGFloat(b) * 66.7) { pm.bankButton(b) }
-            }
-            if multiBanks {
-                ForEach(0..<3, id: \.self) { g in button(["A", "B", "C"][g], 76, groupY[g]) { pm.groupButton(g) } }
+            ForEach(0..<4, id: \.self) { b in key("\(b + 1)", 1, 2 + b, on: b == bSel) { pm.bankButton(b) } }
+            if multi {
+                ForEach(0..<3, id: \.self) { g in key(["A", "B", "C"][g], 0, 3 + g, on: g == gSel) { pm.groupButton(g) } }
             } else {
-                button("Cart A", 76, 555) { pm.groupButton(1) }
-                button("Cart B", 76, 621) { pm.groupButton(2) }
-                button("Internal", 76, 688) { pm.groupButton(0) }
+                key("Cart A", 0, 3, on: gSel == 1) { pm.groupButton(1) }
+                key("Cart B", 0, 4, on: gSel == 2) { pm.groupButton(2) }
+                key("Internal", 0, 5, on: gSel == 0) { pm.groupButton(0) }
             }
-            PanelLabel(text: "BANKS").at(115, 752)
         }
     }
 
-    var isWrite: Bool { pm.isWritePage }
-
-    func hl(_ x: CGFloat, _ y: CGFloat, _ c: Color) -> some View {
-        RoundedRectangle(cornerRadius: 3).fill(c).frame(width: 60, height: 54).position(x: x, y: y - 9)
-    }
-
-    func button(_ label: String, _ x: CGFloat, _ y: CGFloat, color: Color = Face.black, led: Bool? = nil, labelColor: Color = Face.label, action: @escaping () -> Void) -> some View {
+    /// A key and its label at a column and row of the grid.
+    func key(_ label: String, _ c: Int, _ r: Int, bone: Bool = false, on: Bool = false, led: Bool? = nil,
+             stripe: Color? = nil, action: @escaping () -> Void) -> some View {
         ZStack {
-            PanelLabel(text: label, color: labelColor).at(x, y - 24)
-            Cap(color: color, led: led, action: action).at(x, y)
+            PanelLabel(text: label, color: on ? Face.bright : Face.label).at(Self.col(c), Self.row(r) - 27).accessibilityHidden(true)
+            Cap(name: label, bone: bone, on: on, led: led, stripe: stripe, action: action).at(Self.col(c), Self.row(r))
         }
     }
 
@@ -204,24 +314,19 @@ struct PanelView: View {
     // MARK: DATA ENTRY
 
     var dataEntryButtons: some View {
-        ZStack(alignment: .topLeading) {
-            Face.group.frame(width: 80, height: 135).clipShape(RoundedRectangle(cornerRadius: 5)).position(x: 256, y: 650)
-            PanelLabel(text: "MOD").at(256, 331)
-            ModWheel { v in m.playFromPanel([0xB0, 1, UInt8(v)]) }.frame(width: 40, height: 190).position(x: 256, y: 450)
-            Triangle(up: true).fill(Color.white).frame(width: 20, height: 12).position(x: 256, y: 598)
-            Cap(color: Face.cream) { pm.step(1) }.at(256, 620)
-            Triangle(up: false).fill(Color.white).frame(width: 20, height: 12).position(x: 256, y: 664)
-            Cap(color: Face.cream) { pm.step(-1) }.at(256, 690)
-            PanelLabel(text: "DATA ENTRY").at(mixerShown ? 256 : 301, 752)
+        let x = Self.col(2)
+        return ZStack(alignment: .topLeading) {
+            SectionHeading(text: mixerShown ? "ENTRY" : "DATA ENTRY", x0: Self.left(2), x1: mixerShown ? Self.left(3) - 12 : Self.left(4) - 18)
+            PanelLabel(text: "Mod").at(x, Self.row(0) - 27)
+            ModWheel { v in m.playFromPanel([0xB0, 1, UInt8(v)]) }.frame(width: 46, height: 176).position(x: x, y: 444)
+            Cap(name: "Value up", bone: true, arrowUp: true, height: 40) { pm.step(1) }.at(x, Self.row(4) - 6)
+            Cap(name: "Value down", bone: true, arrowUp: false, height: 40) { pm.step(-1) }.at(x, Self.row(5) - 6)
         }
     }
 
     var dataEntrySlider: some View {
-        ZStack(alignment: .topLeading) {
-            Face.group.frame(width: 91, height: 398).clipShape(RoundedRectangle(cornerRadius: 5)).position(x: 341.5, y: 519)
-            DataSlider(value: pm.sliderValue, onChange: { pm.setSlider($0) })
-                .frame(width: 70, height: 370).position(x: 341.5, y: 520)
-        }
+        DataSlider(value: pm.sliderValue, onChange: { pm.setSlider($0) })
+            .frame(width: 70, height: 373).position(x: Self.col(3), y: 542.5)
     }
 
     // MARK: VOICE
@@ -229,50 +334,45 @@ struct PanelView: View {
     var voiceSection: some View {
         let e = m.edit
         let page: EditPage? = { if case .param(let p) = pm.page { return p }; return nil }()
-        func pageButton(_ label: String, _ p: EditPage, _ x: CGFloat, _ y: CGFloat, labelColor: Color = Face.label) -> some View {
-            ZStack {
-                if page == p { RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.42)).frame(width: 62, height: 52).position(x: x, y: y - 9) }
-                button(label, x, y, labelColor: labelColor) { pm.openPage(p) }
-            }
+        let between = (Self.row(0) + Self.row(1)) / 2      // Sync and AM sit between the oscillators they join
+        func pageKey(_ label: String, _ p: EditPage, _ c: Int, _ r: Int) -> some View {
+            key(label, c, r, on: page == p) { pm.openPage(p) }
         }
-        func toggle(_ label: String, _ p: Param, _ x: CGFloat, _ y: CGFloat) -> some View {
-            button(label, x, y, led: e[p] != 0) { pm.toggle(p) }
+        func toggle(_ label: String, _ p: Param, _ c: Int, _ r: Int) -> some View {
+            key(label, c, r, led: e[p] != 0) { pm.toggle(p) }
+        }
+        func joint(_ label: String, _ p: Param, _ c: Int) -> some View {
+            ZStack {
+                PanelLabel(text: label).frame(width: 60, alignment: .leading).at(Self.col(c) + 61, between - 11).accessibilityHidden(true)
+                Cap(name: label, led: e[p] != 0) { pm.toggle(p) }.at(Self.col(c), between)
+            }
         }
         return ZStack(alignment: .topLeading) {
-            Face.section.frame(width: 712, height: 398).clipShape(RoundedRectangle(cornerRadius: 6)).position(x: 766, y: 519)
-            FlowLines().stroke(Face.flow, style: StrokeStyle(lineWidth: 1.6, lineJoin: .round))
-            FlowArrows().fill(Face.flow)
-            Color(red: 0.87, green: 0.87, blue: 0.87).frame(width: 60, height: 207).position(x: 553, y: 441.5)
+            SectionHeading(text: "VOICE", x0: Self.left(4), x1: Self.rightEdge)
+            FlowLines().stroke(Face.flow, style: StrokeStyle(lineWidth: 2, lineJoin: .round)).allowsHitTesting(false)
+            FlowArrows().fill(Face.flow).allowsHitTesting(false)
             ForEach(0..<3, id: \.self) { i in
-                let y = 372 + CGFloat(i) * 76.5
-                if page == .osc(i) { RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.6)).frame(width: 56, height: 50).position(x: 553, y: y - 9) }
-                PanelLabel(text: "OSC \(i + 1)", color: .black).at(553, y - 24)
-                Cap { pm.openPage(.osc(i)) }.at(553, y)
-                pageButton("DCA \(i + 1)", .dca(i), 686, y)
+                pageKey("Osc \(i + 1)", .osc(i), 5, i)
+                pageKey("DCA \(i + 1)", .dca(i), 7, i)
             }
-            PanelLabel(text: "Sync").at(442, 409)
-            Cap(led: e[.prog(.sync)] != 0) { pm.toggle(.prog(.sync)) }.at(487, 409)
-            PanelLabel(text: "AM").at(620, 386)
-            Cap(led: e[.prog(.am)] != 0) { pm.toggle(.prog(.am)) }.at(619, 409)
-            pageButton("Filter", .filter, 818, 448)
-            pageButton("DCA 4", .dca4, 939, 448)
-            PanelLabel(text: "Left / Mono", color: Face.flow).at(1068, 398)
-            PanelLabel(text: "Right", color: Face.flow).at(1050, 455)
+            joint("Sync", .prog(.sync), 4)
+            joint("AM", .prog(.am), 6)
+            pageKey("Filter", .filter, 8, 1)
+            pageKey("DCA 4", .dca4, 9, 1)
+            PanelLabel(text: "Left / Mono").frame(width: 100, alignment: .leading).at(Self.col(10) + 52, Self.row(0))
+            PanelLabel(text: "Right").frame(width: 100, alignment: .leading).at(Self.col(10) + 52, Self.row(2))
 
-            ForEach(0..<3, id: \.self) { i in pageButton("LFO \(i + 1)", .lfo(i), 508 + CGFloat(i) * 89, 612) }
-            ForEach(0..<4, id: \.self) { i in pageButton("ENV \(i + 1)", .env(i), 464 + CGFloat(i) * 89, 689) }
-            ZStack {
-                if page == .modes { RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.42)).frame(width: 62, height: 52).position(x: 856, y: 603) }
-                button("Mono", 856, 612, led: e[.prog(.mono)] != 0) { pm.openPage(.modes) }
-            }
-            pageButton("Split", .splitLayer, 856, 689)
-            PanelLabel(text: "RESTART").at(1025, 552)
-            Rectangle().fill(Color(white: 0.6)).frame(width: 128, height: 1.5).position(x: 1025, y: 566)
-            toggle("VC", .prog(.vc), 982, 612)
-            toggle("ENV", .prog(.envrs), 1068, 612)
-            toggle("OSC", .prog(.oscrs), 982, 689)
-            toggle("CYC", .prog(.cyc), 1068, 689)
-            PanelLabel(text: "VOICE").at(766, 752)
+            ForEach(0..<3, id: \.self) { i in pageKey("LFO \(i + 1)", .lfo(i), 4 + i, 4) }
+            ForEach(0..<4, id: \.self) { i in pageKey("Env \(i + 1)", .env(i), 4 + i, 5) }
+            key("Mono", 9, 4, on: page == .modes, led: e[.prog(.mono)] != 0) { pm.openPage(.modes) }
+            pageKey("Split", .splitLayer, 9, 5)
+            let restartX = (Self.col(10) + Self.col(11)) / 2
+            Text("RESTART").font(PanelAssets.heading).tracking(2.5).foregroundStyle(Face.bone).fixedSize().at(restartX, Self.row(3) + 2)
+            Groove(width: Self.pitch + 50).at(restartX, Self.row(3) + 16)
+            toggle("VC", .prog(.vc), 10, 4)
+            toggle("Env", .prog(.envrs), 11, 4)
+            toggle("Osc", .prog(.oscrs), 10, 5)
+            toggle("Cyc", .prog(.cyc), 11, 5)
         }
     }
 
@@ -280,77 +380,86 @@ struct PanelView: View {
 
     var multiSection: some View {
         let s = m.multiEdit
+        let x0 = Self.left(3), x1 = Self.rightEdge
         return ZStack(alignment: .topLeading) {
-            Button("Split map") { splitMap = true }.buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(Face.label.opacity(0.8))
-                .at(1085, 290)
-            RoundedRectangle(cornerRadius: 6).fill(Color(white: 0.05))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.black, lineWidth: 3))
-                .frame(width: 806, height: 174).position(x: 723, y: 412)
+            SectionHeading(text: "SYNTHS", x0: x0, x1: x1)
+            Button { splitMap = true } label: {
+                Text("Split map").font(PanelAssets.label).tracking(0.3).underline().foregroundStyle(Face.label)
+                    .frame(width: 100, height: 32, alignment: .trailing).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).at(x1 - 50, 294)
+            Glass().frame(width: x1 - x0, height: 150).position(x: (x0 + x1) / 2, y: 431)
             ForEach(0..<9, id: \.self) { i in strip(i, s) }
         }
     }
 
     func strip(_ i: Int, _ s: MultiSetupV2) -> some View {
-        let x = 320 + 89.4 * CGFloat(i) + 44.7
+        let x = Self.col(3 + i)
         let st = s.synths[i]
-        let audible = s.isAudible(i)
         let sel = m.selectedSynth == i
-        let c = Panel.vfd.opacity(audible ? 1 : 0.45)
-        func cell(_ text: String, _ y: CGFloat, _ f: PanelModel.StripField?, boxed: Bool = false) -> some View {
+        let c = s.isAudible(i) ? Panel.vfd : Face.vfdQuiet
+        func underline(_ f: PanelModel.StripField) -> some View {
+            Rectangle().fill(sel && pm.stripField == f ? Panel.vfd : .clear).frame(height: 1.5).offset(y: 1)
+        }
+        func cell(_ text: String, _ r: Int, _ f: PanelModel.StripField?, boxed: Bool = false) -> some View {
             Button { pm.selectStrip(i, field: f) } label: {
-                Text(text).font(.system(size: 14, weight: .regular, design: .monospaced)).foregroundStyle(c)
+                Text(text).lineLimit(1).minimumScaleFactor(0.7)
+                    .overlay(alignment: .bottom) { if let f { underline(f) } }
                     .padding(.horizontal, 4).padding(.vertical, 2)
                     .background(RoundedRectangle(cornerRadius: 3).fill(boxed ? Panel.vfd.opacity(0.18) : .clear))
-                    .overlay(alignment: .bottom) { if sel && pm.stripField == f && f != nil { Rectangle().fill(Panel.vfd).frame(height: 1.5).offset(y: 2) } }
-                    .fixedSize()
                     .frame(width: 84, height: 34)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .at(x, y)
+            .at(x, 378 + 35.5 * CGFloat(r))
         }
-        let name = m.synthName(i, in: s)
-        let range = String(format: "%03d-%03d", st.splitLow, st.splitHigh)
+        func bound(_ text: String, _ f: PanelModel.StripField) -> some View {
+            Button { pm.selectStrip(i, field: f) } label: {
+                Text(text).overlay(alignment: .bottom) { underline(f) }.frame(height: 34).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        }
         return ZStack(alignment: .topLeading) {
-            if sel { RoundedRectangle(cornerRadius: 5).fill(Color(white: 0.27)).frame(width: 88, height: 222).position(x: x, y: 610) }
-            PanelLabel(text: "\(i + 1)", color: Color(white: 0.6)).at(x, 313)
-            if i > 0 { Rectangle().fill(Panel.vfd.opacity(0.25)).frame(width: 1, height: 170).position(x: x - 44.7, y: 412) }
-            cell(name, 349, nil, boxed: sel && pm.page == .multiProgram)
-            HStack(spacing: 0) {
-                Button { pm.selectStrip(i, field: .low) } label: {
-                    Text(String(range.prefix(3)))
-                        .overlay(alignment: .bottom) { if sel && pm.stripField == .low { Rectangle().fill(Panel.vfd).frame(height: 1.5).offset(y: 2) } }
-                        .frame(height: 34).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                Text("-")
-                Button { pm.selectStrip(i, field: .high) } label: {
-                    Text(String(range.suffix(3)))
-                        .overlay(alignment: .bottom) { if sel && pm.stripField == .high { Rectangle().fill(Panel.vfd).frame(height: 1.5).offset(y: 2) } }
-                        .frame(height: 34).contentShape(Rectangle())
-                }.buttonStyle(.plain)
+            if sel {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color(red: 0.071, green: 0.067, blue: 0.063).shadow(.inner(color: .black.opacity(0.8), radius: 3.5, x: 3, y: 4)))
+                    .frame(width: 84, height: 226).position(x: x, y: 627)
+                Rectangle().fill(Face.red).frame(width: 50, height: 4).shadow(color: Face.red.opacity(0.9), radius: 4.5).position(x: x, y: 351)
             }
-            .font(.system(size: 14, design: .monospaced)).foregroundStyle(c).fixedSize().at(x, 391)
-            cell(String(format: "TR:%@%02d", st.transpose < 0 ? "-" : "+", abs(st.transpose)), 433, .transpose)
-            cell("\(st.level)", 475, .level)
+            Text("\(i + 1)").font(PanelAssets.heading).foregroundStyle(sel ? Face.bright : Face.label).at(x, 335)
+            if i > 0 { Rectangle().fill(Panel.vfd.opacity(0.22)).frame(width: 1, height: 138).position(x: x - Self.pitch / 2, y: 431) }
+            Group {
+                cell(m.synthName(i, in: s), 0, nil, boxed: sel && pm.page == .multiProgram)
+                HStack(spacing: 0) {
+                    bound(String(format: "%03d", st.splitLow), .low)
+                    Text("-")
+                    bound(String(format: "%03d", st.splitHigh), .high)
+                }
+                .fixedSize().at(x, 413.5)
+                cell(String(format: "TR %@%02d", st.transpose < 0 ? "-" : "+", abs(st.transpose)), 2, .transpose)
+                cell("VOL \(st.level)", 3, .level)
+            }
+            .font(PanelAssets.label.monospacedDigit()).foregroundStyle(c)
 
             ForEach(0..<3, id: \.self) { k in
-                let bx = x - 27 + CGFloat(k) * 27
-                PanelLabel(text: ["M", "S", "X"][k], color: Color(white: 0.7), size: 13).at(bx, 513)
+                let bx = x + CGFloat(k - 1) * 27
                 let on = k == 0 ? st.mute : (k == 1 ? s.solo == i : st.x)
-                Cap(led: on, width: 24, height: 20) {
+                PanelLabel(text: ["M", "S", "X"][k]).at(bx, 526).accessibilityHidden(true)
+                // a muted Synth's key turns bone, so silence never looks like a lit "on" lamp
+                Cap(name: "\(["Mute", "Solo", "Controllers"][k]) Synth \(i + 1)", bone: k == 0 && on, led: k == 0 && on ? nil : on, width: 23, height: 24) {
                     switch k {
                     case 0: m.multiEdit.synths[i].mute.toggle()
                     case 1: m.multiEdit.solo = s.solo == i ? nil : i
                     default: m.multiEdit.synths[i].x.toggle()
                     }
                     m.markMultiEdited(); m.applyMixerLive()
-                }.at(bx, 532)
+                }
+                .help(["Mute", "Solo", "Mod wheel, pedal and pitch bend reach this Synth"][k])
+                .at(bx, 549)
             }
             MixerFader(value: st.level) { v in
                 m.multiEdit.synths[i].level = v; m.markMultiEdited(); m.applyMixerLive()
             }
-            .frame(width: 60, height: 160).position(x: x, y: 633)
-            PanelLabel(text: "SYNTH \(i + 1)").at(x, 752)
+            .frame(width: 60, height: 158).position(x: x, y: 653)
         }
     }
 }
@@ -367,17 +476,19 @@ struct FlowLines: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
         func l(_ pts: [(CGFloat, CGFloat)]) { p.addLines(pts.map { CGPoint(x: $0.0, y: $0.1) }) }
-        let ys: [CGFloat] = [372, 448.5, 525]
-        for y in ys { l([(575, y), (664, y)]) }
-        l([(708, 372), (717, 372), (787, 442), (796, 448.5)])
-        l([(708, 448.5), (796, 448.5)])
-        l([(708, 525), (717, 525), (787, 455), (796, 448.5)])
-        l([(840, 448.5), (917, 448.5)])
-        l([(961, 445), (972, 445), (1015, 402), (1030, 402)])
-        l([(961, 452), (972, 455), (1030, 455)])
-        l([(510, 372), (486, 372), (486, 448.5), (510, 448.5)])
-        l([(575, 384), (590, 384), (603, 396)])
-        l([(633, 421), (650, 441), (664, 441)])
+        func x(_ c: Int) -> CGFloat { PanelView.col(c) }
+        let y = (0..<3).map { PanelView.row($0) }, mid = (y[0] + y[1]) / 2
+        for r in y { l([(x(5) + 25, r), (x(7) - 25, r)]) }                                    // oscillators to DCAs
+        l([(x(7) + 25, y[0]), (x(7) + 34, y[0]), (x(8) - 34, y[1]), (x(8) - 25, y[1])])       // DCAs to the filter
+        l([(x(7) + 25, y[1]), (x(8) - 25, y[1])])
+        l([(x(7) + 25, y[2]), (x(7) + 34, y[2]), (x(8) - 34, y[1])])
+        l([(x(8) + 25, y[1]), (x(9) - 25, y[1])])
+        l([(x(9) + 25, y[1] - 5), (x(9) + 38, y[1] - 5), (x(10) - 22, y[0]), (x(10) - 6, y[0])])   // outputs
+        l([(x(9) + 25, y[1] + 5), (x(9) + 38, y[1] + 5), (x(10) - 22, y[2]), (x(10) - 6, y[2])])
+        l([(x(4), mid - 13), (x(4), y[0]), (x(5) - 36, y[0])])                                // Sync
+        l([(x(4), mid + 13), (x(4), y[1]), (x(5) - 36, y[1])])
+        l([(x(6), y[0]), (x(6), mid - 13)])                                                   // AM
+        l([(x(6), mid + 13), (x(6), y[1])])
         return p
     }
 }
@@ -385,12 +496,10 @@ struct FlowLines: Shape {
 struct FlowArrows: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
-        func tri(_ x: CGFloat, _ y: CGFloat, left: Bool) {
-            let d: CGFloat = left ? -1 : 1
-            p.move(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x - 9 * d, y: y - 5)); p.addLine(to: CGPoint(x: x - 9 * d, y: y + 5)); p.closeSubpath()
+        for r in 0..<2 {
+            let x = PanelView.col(5) - 29, y = PanelView.row(r)
+            p.addLines([CGPoint(x: x, y: y), CGPoint(x: x - 10, y: y - 5), CGPoint(x: x - 10, y: y + 5)]); p.closeSubpath()
         }
-        tri(499, 372, left: true)
-        tri(522, 448.5, left: false)
         return p
     }
 }
@@ -408,6 +517,43 @@ struct Triangle: Shape {
 
 // MARK: Controls
 
+/// The look shared by the data slider and the mixer faders: ticks, a slot and a knob.
+struct FaderFace: View {
+    let position: CGFloat          // 0 at the bottom, 1 at the top
+    let ticks: Int
+    let tickWidth: CGFloat
+    let knob: CGSize
+
+    var body: some View {
+        GeometryReader { g in
+            let x = g.size.width / 2, h = g.size.height - knob.height
+            ZStack {
+                ForEach(0..<ticks, id: \.self) { i in
+                    let long = i == 0 || i == ticks - 1 || i == (ticks - 1) / 2
+                    Rectangle().fill(Face.tick).frame(width: tickWidth * (long ? 1 : 0.7), height: 1)
+                        .position(x: x, y: knob.height / 2 + h * CGFloat(i) / CGFloat(ticks - 1))
+                }
+                Capsule().fill(Face.edge.opacity(0.1)).frame(width: 14, height: g.size.height + 4).position(x: x + 1, y: g.size.height / 2 + 1)
+                Capsule().fill(Face.panel).frame(width: 14, height: g.size.height + 4).position(x: x, y: g.size.height / 2)
+                Capsule().fill(Color(red: 0.031, green: 0.027, blue: 0.027).shadow(.inner(color: .black, radius: 1.5, x: 2, y: 2)))
+                    .frame(width: 10, height: g.size.height).position(x: x, y: g.size.height / 2)
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(LinearGradient(stops: [
+                        .init(color: Color(red: 0.290, green: 0.275, blue: 0.259), location: 0),
+                        .init(color: Color(red: 0.169, green: 0.161, blue: 0.149), location: 0.44),
+                        .init(color: Color(red: 0.078, green: 0.075, blue: 0.071), location: 0.5),
+                        .init(color: Color(red: 0.204, green: 0.192, blue: 0.180), location: 0.56),
+                        .init(color: Color(red: 0.129, green: 0.122, blue: 0.114), location: 1),
+                    ], startPoint: .top, endPoint: .bottom).shadow(.inner(color: Face.edge.opacity(0.25), radius: 0, x: 1, y: 1)))
+                    .overlay(Rectangle().fill(Face.bone).frame(width: knob.width - 8, height: 3))
+                    .frame(width: knob.width, height: knob.height)
+                    .shadow(color: .black.opacity(0.7), radius: 5, x: 3, y: 7)
+                    .position(x: x, y: knob.height / 2 + h * (1 - position))
+            }
+        }
+    }
+}
+
 /// The DATA ENTRY slider: moves the selected parameter.
 struct DataSlider: View {
     let value: Double?
@@ -415,29 +561,12 @@ struct DataSlider: View {
 
     var body: some View {
         GeometryReader { g in
-            let h = g.size.height - 40
-            let v = value ?? 0
-            let y = 20 + h * (1 - v)
-            ZStack {
-                ForEach(0..<13, id: \.self) { i in
-                    let ty = 20 + h * CGFloat(i) / 12
-                    Rectangle().fill(Color(white: 0.5)).frame(width: 10, height: 1).position(x: 6, y: ty)
-                    Rectangle().fill(Color(white: 0.5)).frame(width: 10, height: 1).position(x: g.size.width - 6, y: ty)
-                }
-                RoundedRectangle(cornerRadius: 4).fill(Color(white: 0.08)).frame(width: 46, height: g.size.height).position(x: g.size.width / 2, y: g.size.height / 2)
-                Rectangle().fill(Color.black).frame(width: 4, height: h).position(x: g.size.width / 2, y: g.size.height / 2)
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(LinearGradient(colors: [Color(white: 0.25), Color(white: 0.1)], startPoint: .top, endPoint: .bottom))
-                    .overlay(Rectangle().fill(Color(white: 0.9)).frame(width: 26, height: 3))
-                    .frame(width: 36, height: 42)
-                    .shadow(color: .black, radius: 3, y: 2)
-                    .position(x: g.size.width / 2, y: y)
-                    .opacity(value == nil ? 0.45 : 1)
-            }
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { d in
-                onChange(max(0, min(1, 1 - (d.location.y - 20) / h)))
-            })
+            FaderFace(position: CGFloat(value ?? 0), ticks: 13, tickWidth: 58, knob: CGSize(width: 40, height: 44))
+                .opacity(value == nil ? 0.45 : 1)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { d in
+                    onChange(max(0, min(1, 1 - (d.location.y - 22) / (g.size.height - 44))))
+                })
         }
     }
 }
@@ -448,25 +577,13 @@ struct MixerFader: View {
     let onChange: (Int) -> Void
     var body: some View {
         GeometryReader { g in
-            let h = g.size.height - 24
-            let y = 12 + h * (1 - CGFloat(value) / 127)
-            ZStack {
-                ForEach(0..<12, id: \.self) { i in
-                    Rectangle().fill(Color(white: 0.45)).frame(width: 40, height: 1).position(x: g.size.width / 2, y: 12 + h * CGFloat(i) / 11)
-                }
-                Rectangle().fill(Color.black).frame(width: 4, height: g.size.height).position(x: g.size.width / 2, y: g.size.height / 2)
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(LinearGradient(colors: [Color(white: 0.28), Color(white: 0.1)], startPoint: .top, endPoint: .bottom))
-                    .overlay(Rectangle().fill(Color(white: 0.9)).frame(width: 20, height: 3))
-                    .frame(width: 28, height: 26).shadow(color: .black, radius: 2, y: 2)
-                    .position(x: g.size.width / 2, y: y)
-            }
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { d in
-                onChange(max(0, min(127, Int(((1 - (d.location.y - 12) / h) * 127).rounded()))))
-            })
-            .accessibilityElement().accessibilityLabel("Level").accessibilityValue("\(value)")
-            .accessibilityAdjustableAction { dir in onChange(max(0, min(127, value + (dir == .increment ? 4 : -4)))) }
+            FaderFace(position: CGFloat(value) / 127, ticks: 11, tickWidth: 44, knob: CGSize(width: 34, height: 30))
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { d in
+                    onChange(max(0, min(127, Int(((1 - (d.location.y - 15) / (g.size.height - 30)) * 127).rounded()))))
+                })
+                .accessibilityElement().accessibilityLabel("Level").accessibilityValue("\(value)")
+                .accessibilityAdjustableAction { dir in onChange(max(0, min(127, value + (dir == .increment ? 4 : -4)))) }
         }
     }
 }
@@ -478,21 +595,28 @@ struct ModWheel: View {
     var body: some View {
         GeometryReader { g in
             ZStack {
-                RoundedRectangle(cornerRadius: 5).fill(Color(white: 0.07))
+                RoundedRectangle(cornerRadius: 5).fill(Face.edge.opacity(0.1)).offset(x: 1, y: 1)
+                RoundedRectangle(cornerRadius: 5).fill(Color(red: 0.027, green: 0.024, blue: 0.024))
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(LinearGradient(colors: [Color(white: 0.06), Color(white: 0.22), Color(white: 0.06)], startPoint: .top, endPoint: .bottom))
-                    .padding(6)
-                VStack(spacing: 3) { ForEach(0..<24, id: \.self) { _ in Rectangle().fill(Color.black.opacity(0.5)).frame(height: 1.2) } }
-                    .padding(.horizontal, 9).padding(.vertical, 12)
-                    .offset(y: CGFloat(value % 8) * -0.5)
-                RoundedRectangle(cornerRadius: 2).fill(Color(white: 0.3))
-                    .frame(width: g.size.width - 14, height: 10)
-                    .position(x: g.size.width / 2, y: 12 + (g.size.height - 24) * (1 - CGFloat(value) / 127))
+                    .fill(LinearGradient(colors: [Color(red: 0.047, green: 0.043, blue: 0.043), Color(red: 0.231, green: 0.220, blue: 0.208),
+                                                  Color(red: 0.165, green: 0.157, blue: 0.149), Color(red: 0.039, green: 0.035, blue: 0.035)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .padding(7)
+                VStack(spacing: 5) {
+                    ForEach(0..<22, id: \.self) { _ in
+                        VStack(spacing: 0) { Color.black.opacity(0.8).frame(height: 1); Face.edge.opacity(0.13).frame(height: 1) }
+                    }
+                }
+                .padding(.horizontal, 7)
+                .offset(y: CGFloat(value % 8) * -0.5)
+                RoundedRectangle(cornerRadius: 2).fill(Face.bone)
+                    .frame(width: g.size.width - 18, height: 9)
+                    .position(x: g.size.width / 2, y: 16 + (g.size.height - 32) * (1 - CGFloat(value) / 127))
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { d in
-                    let v = max(0, min(127, Int(((1 - (d.location.y - 12) / (g.size.height - 24)) * 127).rounded())))
+                    let v = max(0, min(127, Int(((1 - (d.location.y - 16) / (g.size.height - 32)) * 127).rounded())))
                     if v != value { value = v; onChange(v) }
                 })
         }

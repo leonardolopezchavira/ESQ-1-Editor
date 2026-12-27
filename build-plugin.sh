@@ -24,8 +24,9 @@ for ARCH in $ARCHS; do
 done
 lipo -create $SLICES -output $OUT/ESQPlugin
 APPEX="ESQ-1 Editor.app/Contents/PlugIns/ESQ-1 Editor AU.appex"
-rm -rf "$APPEX"; mkdir -p "$APPEX/Contents/MacOS"
+rm -rf "$APPEX"; mkdir -p "$APPEX/Contents/MacOS" "$APPEX/Contents/Resources"
 cp $OUT/ESQPlugin "$APPEX/Contents/MacOS/ESQPlugin"
 cp Plugin/Info.plist "$APPEX/Contents/Info.plist"
+cp -R Resources/Fonts Resources/steel.png "$APPEX/Contents/Resources/"
 codesign --force --sign - --entitlements Plugin/ESQPlugin.entitlements "$APPEX"
 echo "Built $APPEX"
