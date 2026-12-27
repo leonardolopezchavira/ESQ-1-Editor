@@ -54,7 +54,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" "ESQ-1-Editor-$VERSION.dmg" \
-            --title "ESQ-1 Editor $VERSION" --generate-notes
+            --title "ESQ-1 Editor $VERSION" --notes-file RELEASE_NOTES.md
 
   windows-spike:
     name: Windows test programs (phase 1)

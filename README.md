@@ -2,6 +2,15 @@
 
 A Mac app for the Ensoniq ESQ-1 (and SQ-80) that recreates Unsoniq: a librarian and program editor (Basic mode), and a 9-part multitimbral mixer (Multi mode).
 
+![The Panel page](docs/panel.jpg)
+
+## Install
+
+1. Download `ESQ-1-Editor-….dmg` from the [latest release](https://github.com/leonardolopezchavira/ESQ-1-Editor/releases/latest). It needs macOS 14 or later, on an Apple Silicon or Intel Mac.
+2. Open it and drag **ESQ-1 Editor** onto the Applications folder.
+3. Open the app once from Applications. It is not signed with an Apple Developer ID, so macOS stops it the first time: go to **System Settings > Privacy & Security** and click **Open Anyway**. Opening it also registers the Audio Unit plug-ins.
+4. On the ESQ-1's MIDI page set **ENABLE = KEYS+CT+PC+SS+SX** (again after every power-up), then pick the MIDI ports on the app's **Setup** page.
+
 ## Build and run
 
 The app needs only the Xcode Command Line Tools. With Xcode installed, the same script also builds the Audio Unit plug-ins into the app.
@@ -24,9 +33,9 @@ git tag v1.0
 git push origin v1.0
 ```
 
-GitHub then builds `ESQ-1-Editor-1.0.dmg` and attaches it to a new release. The app is not signed with an Apple Developer ID, so on first launch people use System Settings > Privacy & Security > Open Anyway. A Windows version is not possible from this code: it uses SwiftUI, CoreMIDI and Audio Units, which exist only on Apple platforms.
+GitHub then builds `ESQ-1-Editor-1.0.dmg` and attaches it to a new release, with the text of `RELEASE_NOTES.md`. Update that file first.
 
-On the ESQ-1 MIDI page set **ENABLE = KEYS+CT+PC+SS+SX**. Pick the MIDI ports in **Setup**.
+This code runs only on Apple platforms, because it uses SwiftUI, CoreMIDI and Audio Units. A separate Windows version is planned; `windows` holds its first test programs.
 
 ## Startup
 
@@ -48,7 +57,7 @@ The look is dark polished metal, brushed from side to side, with the green displ
 ## Basic mode
 
 - **Library:** BANKS (Internal, carts, your own library banks), TAGS (BASS, FX, KEYS, LEAD, PAD, PERC, WIND, stored in the spare program bits the way Unsoniq does), FOLDERS (folders of `.syx` files, read-only) and BACKUPS (program or sequence backups). Click a program to hear it, double-click to edit, arrow keys step through it. Right-click for copy, paste, tag, write and export. The Bank menu has new bank, `.syx` import/export, copy/paste whole bank and write a bank to Internal.
-- **Program editor:** every parameter, on ESQ-1 style pages (ENV1-4, LFO1-3, OSC1-3, DCA1-3, DCA4, FILTER, MODES, SPLIT/LAYER). The envelope, filter and LFO pages have a graph; drag the yellow handles. Edits play live on the ESQ-1 through its edit buffer. **COMPARE** toggles between the edit and the original. **WRITE** stores the program in Internal (with a backup first), a cartridge, or a library bank.
+- **Program editor:** every parameter, on ESQ-1 style pages (ENV1-4, LFO1-3, OSC1-3, DCA1-3, DCA4, FILTER, MODES, SPLIT/LAYER). The envelope, filter and LFO pages have a graph; drag the handles. Edits play live on the ESQ-1 through its edit buffer. **COMPARE** toggles between the edit and the original. **WRITE** stores the program in Internal (with a backup first), a cartridge, or a library bank.
 
 ## Multi mode
 
@@ -115,12 +124,12 @@ Sequence data layout (Margus Kliimask, 2005): 9-byte header (length, bars, seq#-
 - The ESQ-1 takes a Single Program Dump only while it shows a program bank page. It then opens WRITE PROGRAM / NEW NAME and ignores further dumps until *EXIT* (soft key 5) is pressed. The app reads each edit back and presses *EXIT* only when the edit arrived, because that soft key can select or store a program on other pages. If an edit is refused, the app shows INTERNAL on the ESQ-1 and tries once more, then asks you to press *EXIT*.
 - Messages that arrive within about 0.2 s of the ESQ-1's last answer are lost, so the app waits 0.4 s. A live edit takes about 0.8 s.
 - The ESQ-1 turns SysEx off at power-up: set ENABLE = KEYS+CT+PC+SS+SX each time.
-- Multi mode: uploading the 8-track sequence, reusing it after a restart, and changing a Synth's program. Existing sequences keep their notes. On a listening test, tracks set to BOTH or MIDI played and tracks set to LOCAL or SEQ were silent. CC 7 sets each track's volume separately, and the ESQ-1 stores it (0-63) in the selected sequence. Splits and transpose through the app's mixer work from a MIDI controller input.
+- Multi mode: uploading the 8-track sequence, reusing it after a restart, and changing a Synth's program. Existing sequences keep their notes. On a listening test, tracks set to BOTH or MIDI played and tracks set to LOCAL or SEQ were silent. CC 7 sets each track's volume separately, and the ESQ-1 stores it (0-63) in the selected sequence. Splits and transpose through the app's mixer work from a MIDI controller input, and the mixer plays from the ESQ-1's own keyboard.
 - An all-sequences backup can be sent back (alert, wait for accept, dump; the app has no button for it yet). It replaces the whole sequencer. All notes and used tracks came back identical; tracks without notes took over the last used channel and volume.
 
 ## Not yet verified on real hardware
 
-- Playing the Multi mixer from the ESQ-1's own keyboard.
+- The plug-ins inside Logic, MainStage or another host, with the synth connected.
 - The cartridge read: it relies on the ESQ-1 answering a current program request right after a soft key press. Raise "Cartridge read settle time" if programs come back wrong.
 - Writing to a cartridge uses the keypad WRITE sequence and checks the result; if the check fails, cartridge writing is turned off for the session.
 - Hi-Res resonance bit and hidden waves come from Unsoniq's manual and the SQ-80 wave list; they may do nothing on some ESQ-1 ROMs.
