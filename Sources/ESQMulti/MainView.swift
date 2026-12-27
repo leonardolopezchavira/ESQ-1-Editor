@@ -30,7 +30,7 @@ struct MainView: View {
                 }
             }
             .pageLook()
-            .background(Face.panel.ignoresSafeArea())
+            .background(MetalPlate(narrow: true).ignoresSafeArea())
             .navigationSplitViewColumnWidth(170)
         } detail: {
             VStack(spacing: 0) {
@@ -51,10 +51,9 @@ struct MainView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .pageLook()
-            .background { if ui.page != .panel { Steel() } }
+            .background(MetalPlate().ignoresSafeArea())      // one plate, up to the top of the window
         }
-        .toolbarBackground(Face.panel, for: .windowToolbar)
-        .toolbarBackground(.visible, for: .windowToolbar)
+        .toolbarBackground(.hidden, for: .windowToolbar)
         .preferredColorScheme(.dark)
         .environmentObject(m.panel)
         .onChange(of: ui.page) { _, p in if p != .panel { m.panel.leavePanel(toMixer: p == .multi) } }
@@ -88,6 +87,19 @@ struct LogView: View {
         }
         .padding(16)
     }
+}
+
+/// Lets the metal of the pages show through the app window's title bar. (A plug-in's window belongs to its host.)
+struct ClearTitleBar: NSViewRepresentable {
+    final class V: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.titlebarAppearsTransparent = true
+            window?.titlebarSeparatorStyle = .none
+        }
+    }
+    func makeNSView(context: Context) -> V { V() }
+    func updateNSView(_ v: V, context: Context) {}
 }
 
 final class MainViewUI: ObservableObject {

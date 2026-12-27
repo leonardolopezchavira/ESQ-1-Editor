@@ -73,7 +73,7 @@ struct LibraryView: View {
                     HStack(spacing: 0) {
                         bankList.frame(width: max(170, min(270, g.size.width - 600)))
                         Face.groove.frame(width: 2)
-                        Face.edge.opacity(0.09).frame(width: 1)
+                        Face.edge.opacity(0.28).frame(width: 1)
                         programGrid.frame(maxWidth: .infinity)
                     }
                 }

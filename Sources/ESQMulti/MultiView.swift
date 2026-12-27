@@ -121,7 +121,7 @@ struct SynthStripView: View {
             .menuStyle(.button).menuIndicator(.hidden).buttonStyle(PressStyle())
             .accessibilityLabel("Program of Synth \(index + 1)")
 
-            Text("\(s.level)").monospacedDigit().foregroundStyle(audible ? Face.vfd : Face.vfdQuiet)
+            Text("\(s.level)").monospacedDigit().foregroundStyle(audible ? Face.vfd : Face.quiet)
             MixerFader(value: s.level) { strip.wrappedValue.level = $0; m.applyMixerLive() }.frame(width: 50, height: 116)
 
             HStack(spacing: 5) {

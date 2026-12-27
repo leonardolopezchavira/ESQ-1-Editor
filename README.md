@@ -43,7 +43,7 @@ The **Panel** page (the first page, and the plug-in's first page) is a recreatio
 - **Multi** (in Multi mode) shows the 9-strip mixer: name, key range, transpose and level cells over M/S/X buttons and a fader. A muted Synth's **M** turns bone and its text dims. The display shows the setups of a bank (MLTA1 …; **A/B/C** and **1-4** pick the bank, a soft key loads a setup). Click a Synth's name to choose its program on the display, or its range, transpose or level cell to change it with the arrows. **Voice** goes back to the program pages; **Setup** opens the Setup page. Outside Multi mode, Multi offers to restart in Multi mode.
 - **MOD** wheel sends CC 1 (into the mixer in Multi mode, on the ESQ-1's channel in Basic).
 
-The look is worn near-black steel with the green display as the main light. A red bar marks what is selected, a green LED marks what is switched on, bone keys store or change a value, and the soft keys are grey as on the ESQ-1. **Voice** and **Multi** keep the ESQ-1's yellow and blue as stripes. The yellow signal lines and their arrows follow the ESQ-1's front. The panel is drawn in SwiftUI on a grid taken from the soft keys. The other pages share its colors, typefaces and controls from `Look.swift`; the typefaces and steel grain are in `Resources`. **Graphs** keeps the earlier editor with envelope, filter and LFO graphs, and **Mixer** the earlier list view of Multi.
+The look is dark polished metal, brushed from side to side, with the green display as the main light. A red bar marks what is selected, a green LED marks what is switched on, bone keys store or change a value, and the soft keys are grey as on the ESQ-1. **Voice** and **Multi** keep the ESQ-1's yellow and blue as stripes. The yellow signal lines and their arrows follow the ESQ-1's front. The panel is drawn in SwiftUI on a grid taken from the soft keys. The other pages share its colors, typefaces and controls from `Look.swift`; the typefaces and brushed metal are in `Resources`. **Graphs** keeps the earlier editor with envelope, filter and LFO graphs, and **Mixer** the earlier list view of Multi.
 
 ## Basic mode
 
@@ -142,7 +142,7 @@ Tested against it: startup with cartridge read and backups, live edits, WRITE to
 - `Sources/ESQSelfTest`: protocol self-test.
 - `Sources/FakeESQ`: virtual ESQ-1 for testing.
 - `Plugin`: the AUv3 extension (built by `build-plugin.sh` with the app's model and views).
-- `Resources`: the panel's typefaces and steel texture, copied into the app and the plug-ins.
+- `Resources`: the panel's typefaces and brushed metal texture, copied into the app and the plug-ins.
 
 ## License
 

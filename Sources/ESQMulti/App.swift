@@ -15,6 +15,7 @@ struct ESQMultiApp: App {
                 .environmentObject(model.store)
                 .environmentObject(model.device)
                 .frame(minWidth: 940, minHeight: 640)
+                .background(ClearTitleBar())
                 .onAppear { NSApplication.shared.activate(ignoringOtherApps: true) }
         }
         .defaultSize(width: 1180, height: 748)

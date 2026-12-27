@@ -58,7 +58,7 @@ struct PluginContent: View {
                 SatView(unit: unit, tick: tick)
             } else if let r = unit.refusal {
                 Text(r).font(PanelAssets.label).foregroundStyle(Face.vfd).padding(24).background(Glass())
-                    .padding(40).frame(maxWidth: .infinity, maxHeight: .infinity).background(Steel())
+                    .padding(40).frame(maxWidth: .infinity, maxHeight: .infinity).background(MetalPlate())
             } else if let m = unit.model {
                 MainView()
                     .environmentObject(m)
@@ -66,7 +66,7 @@ struct PluginContent: View {
                     .environmentObject(m.device)
             } else {
                 Text("INITIALIZING - PLEASE WAIT").font(PanelAssets.label).foregroundStyle(Face.vfd).padding(24).background(Glass())
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Steel())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(MetalPlate())
             }
         }
         .onReceive(timer) { _ in if unit.model == nil || unit.kind == .sat { tick += 1 } }
@@ -98,7 +98,7 @@ struct SatView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .pageLook().background(Steel())
+        .pageLook().background(MetalPlate())
         .id(tick)
     }
 }

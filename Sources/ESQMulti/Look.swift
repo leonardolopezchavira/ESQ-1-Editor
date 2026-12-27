@@ -3,17 +3,17 @@ import AppKit
 import CoreText
 import ESQCore
 
-/// The look shared by every page: worn near-black steel, bone lettering, the green display as
+/// The look shared by every page: dark polished metal, bone lettering, the green display as
 /// the main light, and red only for what is selected.
 enum Face {
     static let panel = Color(red: 0.110, green: 0.106, blue: 0.102)
-    static let bone = Color(red: 0.847, green: 0.812, blue: 0.741)
-    static let label = Color(red: 0.788, green: 0.761, blue: 0.710)
+    static let bone = Color(red: 0.890, green: 0.859, blue: 0.792)
+    static let label = Color(red: 0.886, green: 0.863, blue: 0.812)
     static let bright = Color(red: 1.0, green: 0.953, blue: 0.875)      // the label of a selected key
-    static let quiet = Color(red: 0.592, green: 0.561, blue: 0.510)
+    static let quiet = Color(red: 0.741, green: 0.714, blue: 0.655)
     static let red = Color(red: 0.933, green: 0.227, blue: 0.173)
     static let flow = Color(red: 0.96, green: 0.80, blue: 0.32)         // the ESQ-1's yellow signal lines
-    static let tick = Color(red: 0.420, green: 0.396, blue: 0.357)
+    static let tick = Color(red: 0.600, green: 0.580, blue: 0.545)
     static let yellow = Color(red: 0.878, green: 0.722, blue: 0.282)    // the ESQ-1's Voice key
     static let blue = Color(red: 0.353, green: 0.620, blue: 0.808)      // the ESQ-1's Multi key
     static let vfd = Color(red: 0.42, green: 0.93, blue: 0.77)
@@ -25,7 +25,7 @@ enum Face {
     static let edge = Color(red: 1.0, green: 0.94, blue: 0.86)
 }
 
-/// The typefaces and steel grain, bundled in the app's and the plug-in's Resources.
+/// The typefaces and the brushed metal, bundled in the app's and the plug-in's Resources.
 enum PanelAssets {
     private final class Token {}
     private static let bundle = Bundle(for: Token.self)
@@ -37,7 +37,11 @@ enum PanelAssets {
         return !urls.isEmpty
     }()
 
-    static let steel: NSImage? = bundle.url(forResource: "steel", withExtension: "png").flatMap { NSImage(contentsOf: $0) }
+    /// A seamless tile, two pixels to a point so that the grain stays fine on a Retina display.
+    static let metal: NSImage? = bundle.url(forResource: "metal", withExtension: "jpg").flatMap { NSImage(contentsOf: $0) }.map {
+        $0.size = NSSize(width: 1024, height: 512)
+        return $0
+    }
 
     static func font(_ name: String, _ size: CGFloat) -> Font {
         _ = fontsReady
@@ -61,15 +65,31 @@ extension ProgramTag {
 
 // MARK: Surfaces
 
-/// The steel every page is made of.
-struct Steel: View {
+/// The plate every page is made of: dark metal, brushed from side to side and polished. The room's
+/// lights show in it as upright bands, as they do on metal brushed this way.
+struct MetalPlate: View {
+    /// A narrow piece, such as the sidebar, catches one light only.
+    var narrow = false
+
+    private var lights: Gradient {
+        let bands: [(CGFloat, Double)] = narrow
+            ? [(0, 0.05), (0.45, 0.35), (0.7, 0.15), (1, 0)]
+            : [(0, 0.05), (0.07, 0.24), (0.15, 0.55), (0.20, 0.48), (0.28, 0.16), (0.42, 0), (0.52, 0.14), (0.60, 0.40),
+               (0.66, 0.18), (0.74, 0.06), (0.85, 0.54), (0.90, 0.42), (1, 0.05)]
+        return Gradient(stops: bands.map { .init(color: Color(white: $0.1), location: $0.0) })
+    }
+
     var body: some View {
         ZStack {
-            Face.panel
-            if let img = PanelAssets.steel { Image(nsImage: img).resizable() }
-            LinearGradient(colors: [Face.edge.opacity(0.075), Face.edge.opacity(0.015), .black.opacity(0.3)],
-                           startPoint: UnitPoint(x: 0.3, y: 0), endPoint: UnitPoint(x: 0.7, y: 1))
+            Color(red: 0.158, green: 0.161, blue: 0.166)
+            if let img = PanelAssets.metal { Image(nsImage: img).resizable(resizingMode: .tile) }
+            // dodging brightens the grain with the plate, so the lights glint in the brush marks
+            LinearGradient(gradient: lights, startPoint: UnitPoint(x: 0, y: 0.42), endPoint: UnitPoint(x: 1, y: 0.58))
+                .blendMode(.colorDodge)
+            LinearGradient(stops: [.init(color: .white.opacity(0.03), location: 0), .init(color: .black.opacity(0), location: 0.3),
+                                   .init(color: .black.opacity(0.34), location: 1)], startPoint: .top, endPoint: .bottom)
         }
+        .compositingGroup()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -79,7 +99,7 @@ struct Steel: View {
 struct Groove: View {
     var width: CGFloat? = nil
     var body: some View {
-        VStack(spacing: 0) { Face.groove.frame(height: 2); Face.edge.opacity(0.09).frame(height: 1) }.frame(width: width)
+        VStack(spacing: 0) { Face.groove.frame(height: 2); Face.edge.opacity(0.28).frame(height: 1) }.frame(width: width)
     }
 }
 
@@ -103,7 +123,7 @@ struct Glass: View {
                 }
             }
             .overlay(shape.stroke(Color.black, lineWidth: 1))
-            .background(shape.fill(Face.edge.opacity(0.13)).padding(-1).offset(x: 1, y: 1))
+            .background(shape.fill(Face.edge.opacity(0.34)).padding(-1).offset(x: 1, y: 1))
     }
 }
 
@@ -125,6 +145,7 @@ struct KeyFace: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 3)
         ZStack {
+            shape.fill(Face.edge.opacity(0.22)).padding(-2).offset(x: 1, y: 1)      // the lit rim of its opening
             shape.fill(Color(red: 0.039, green: 0.035, blue: 0.035)).padding(-2)
                 .shadow(color: on ? Face.red.opacity(0.35) : .black.opacity(0.6), radius: on ? 7 : 3, x: on ? 0 : 2, y: on ? 0 : 4)
             if on {
@@ -183,7 +204,7 @@ extension View {
     }
 
     /// The look of a sheet.
-    func sheetLook() -> some View { padding(22).pageLook().background(Steel()) }
+    func sheetLook() -> some View { padding(22).pageLook().background(MetalPlate()) }
 }
 
 // MARK: Controls
@@ -314,7 +335,7 @@ struct PanelSlider: View {
                     Rectangle().fill(Face.tick).frame(width: 1, height: i % 4 == 0 ? 20 : 14)
                         .position(x: knob.width / 2 + span * CGFloat(i) / 8, y: y)
                 }
-                Capsule().fill(Face.edge.opacity(0.1)).frame(height: 8).position(x: g.size.width / 2 + 1, y: y + 1)
+                Capsule().fill(Face.edge.opacity(0.28)).frame(height: 8).position(x: g.size.width / 2 + 1, y: y + 1)
                 Capsule().fill(Color(red: 0.031, green: 0.027, blue: 0.027)).frame(height: 7).position(x: g.size.width / 2, y: y)
                 KeyFace().overlay(Rectangle().fill(Face.bone).frame(width: 2.5, height: knob.height - 6))
                     .frame(width: knob.width, height: knob.height).position(x: knob.width / 2 + span * at, y: y)
@@ -330,7 +351,7 @@ struct PanelSlider: View {
     }
 }
 
-/// A list on the steel: click a row, or move with the arrow keys once the list has the focus.
+/// A list on the metal: click a row, or move with the arrow keys once the list has the focus.
 struct PanelList<Item: Identifiable, Row: View>: View {
     let items: [Item]
     let selection: Item.ID?

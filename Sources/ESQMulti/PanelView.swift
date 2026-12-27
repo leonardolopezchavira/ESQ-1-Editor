@@ -100,7 +100,6 @@ struct PanelView: View {
             .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
             .offset(x: max(0, (g.size.width - total.width * s) / 2), y: max(0, (g.size.height - total.height * s) / 2))
         }
-        .background(Steel())
         .background(WindowFitter(aspect: Self.size.height / Self.size.width))
         .sheet(isPresented: $splitMap) {
             VStack { SplitEditor(onClose: { splitMap = false }) }.sheetLook().frame(width: 1000, height: 480)
@@ -366,7 +365,7 @@ struct DisplaySection: View {
 }
 
 /// The display section across the top of the other pages, as wide as on the front panel, with
-/// less steel above and below it. In a low window it takes at most half the height.
+/// less metal above and below it. In a low window it takes at most half the height.
 struct DisplayHead: View {
     private static let size = CGSize(width: DisplaySection.size.width, height: 246)
 
@@ -461,7 +460,7 @@ struct FaderFace: View {
                     Rectangle().fill(Face.tick).frame(width: tickWidth * (long ? 1 : 0.7), height: 1)
                         .position(x: x, y: knob.height / 2 + h * CGFloat(i) / CGFloat(ticks - 1))
                 }
-                Capsule().fill(Face.edge.opacity(0.1)).frame(width: 14, height: g.size.height + 4).position(x: x + 1, y: g.size.height / 2 + 1)
+                Capsule().fill(Face.edge.opacity(0.28)).frame(width: 14, height: g.size.height + 4).position(x: x + 1, y: g.size.height / 2 + 1)
                 Capsule().fill(Face.panel).frame(width: 14, height: g.size.height + 4).position(x: x, y: g.size.height / 2)
                 Capsule().fill(Color(red: 0.031, green: 0.027, blue: 0.027).shadow(.inner(color: .black, radius: 1.5, x: 2, y: 2)))
                     .frame(width: 10, height: g.size.height).position(x: x, y: g.size.height / 2)
@@ -523,7 +522,7 @@ struct ModWheel: View {
     var body: some View {
         GeometryReader { g in
             ZStack {
-                RoundedRectangle(cornerRadius: 5).fill(Face.edge.opacity(0.1)).offset(x: 1, y: 1)
+                RoundedRectangle(cornerRadius: 5).fill(Face.edge.opacity(0.3)).offset(x: 1, y: 1)
                 RoundedRectangle(cornerRadius: 5).fill(Color(red: 0.027, green: 0.024, blue: 0.024))
                 RoundedRectangle(cornerRadius: 3)
                     .fill(LinearGradient(colors: [Color(red: 0.047, green: 0.043, blue: 0.043), Color(red: 0.231, green: 0.220, blue: 0.208),
