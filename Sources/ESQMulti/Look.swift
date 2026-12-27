@@ -107,15 +107,17 @@ struct Glass: View {
     }
 }
 
-/// The body of a key: black or bone, raised, or sunk in when it is selected.
+/// The body of a key: black, bone or the ESQ-1's grey, raised, or sunk in when it is selected.
 struct KeyFace: View {
     var bone = false
+    var grey = false
     var on = false
 
     private var face: LinearGradient {
         let colors: [Color]
         if on { colors = [Color(red: 0.122, green: 0.102, blue: 0.098), Color(red: 0.165, green: 0.110, blue: 0.102)] }
         else if bone { colors = [Color(red: 0.867, green: 0.831, blue: 0.761), Color(red: 0.725, green: 0.686, blue: 0.612)] }
+        else if grey { colors = [Color(red: 0.820, green: 0.820, blue: 0.800), Color(red: 0.640, green: 0.640, blue: 0.624)] }
         else { colors = [Color(red: 0.227, green: 0.220, blue: 0.208), Color(red: 0.122, green: 0.114, blue: 0.110)] }
         return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
     }
@@ -128,7 +130,7 @@ struct KeyFace: View {
             if on {
                 shape.fill(face.shadow(.inner(color: .black.opacity(0.75), radius: 2.5, x: 0, y: 3)))
             } else {
-                shape.fill(face.shadow(.inner(color: Face.edge.opacity(bone ? 0.55 : 0.17), radius: 0, x: 1, y: 1))
+                shape.fill(face.shadow(.inner(color: Face.edge.opacity(bone || grey ? 0.55 : 0.17), radius: 0, x: 1, y: 1))
                                .shadow(.inner(color: .black.opacity(0.4), radius: 1, x: -1, y: -2)))
             }
         }

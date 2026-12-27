@@ -2,11 +2,12 @@ import SwiftUI
 import AppKit
 import ESQCore
 
-/// A panel key: black, or bone for the keys that store or change a value. A selected key
+/// A panel key: black, bone for the keys that store or change a value, or grey for the soft keys. A selected key
 /// sinks in and shows a red bar; a toggle has a green LED.
 struct Cap: View {
     let name: String
     var bone = false
+    var grey = false
     var on = false
     var led: Bool? = nil
     var stripe: Color? = nil
@@ -18,7 +19,7 @@ struct Cap: View {
     var body: some View {
         Button(action: action) {
             ZStack {
-                KeyFace(bone: bone, on: on)
+                KeyFace(bone: bone, grey: grey, on: on)
                 if let stripe {
                     RoundedRectangle(cornerRadius: 1).fill(stripe).frame(width: width - 14, height: 4).offset(y: -height / 2 + 7)
                 }
@@ -87,7 +88,7 @@ struct PanelView: View {
             let s = min(g.size.width / total.width, g.size.height / total.height)
             VStack(spacing: 0) {
                 ZStack(alignment: .topLeading) {
-                    top
+                    DisplaySection()
                     if mixerShown { multiSection } else { voiceSection; dataEntrySlider }
                     banks
                     dataEntryButtons
@@ -119,39 +120,6 @@ struct PanelView: View {
     /// The left edge of a section that starts at column k, and the right edge of the panel's content.
     static func left(_ k: Int) -> CGFloat { col(k) - pitch / 2 }
     static let rightEdge = col(11) + pitch / 2
-
-    // MARK: Display and soft keys
-
-    var top: some View {
-        ZStack(alignment: .topLeading) {
-            HStack(spacing: 7) {
-                Text("ESQ-1").font(PanelAssets.title).foregroundStyle(Face.bone)
-                Text("EDITOR").font(PanelAssets.titleLight).foregroundStyle(Face.quiet)
-            }
-            .tracking(1.6).fixedSize().frame(width: 200, alignment: .leading).position(x: 140, y: 53)
-
-            ForEach(0..<10, id: \.self) { k in
-                Cap(name: "Soft key \(k + 1)", width: 58) { pm.softKey(k) }
-                    .compositingGroup().opacity(pm.softKeyActive(k) ? 1 : 0.5)
-                    .at(Self.softKeyX(k), k < 5 ? 54 : 244)
-            }
-
-            HStack(spacing: 9) {
-                Circle().fill(m.ready ? Face.led : Color.orange).frame(width: 8, height: 8)
-                    .shadow(color: (m.ready ? Face.led : Color.orange).opacity(0.8), radius: 3.5)
-                PanelLabel(text: m.ready ? "\(m.runningMode.rawValue.capitalized) mode" : "Connecting")
-                if m.busy { ProgressView().controlSize(.mini) }
-            }
-            .frame(width: 200, alignment: .leading).position(x: 140, y: 244)
-
-            Glass(reflection: true).frame(width: 1080, height: 130)
-                .shadow(color: Face.vfd.opacity(0.09), radius: 23)
-                .position(x: 580, y: 149)
-            let lines = pm.lines()
-            VFDDisplay(top: lines.0, bottom: lines.1)
-                .frame(width: 1003, height: 96).position(x: Self.charX + 501.5, y: 148)
-        }
-    }
 
     // MARK: BANKS
 
@@ -349,6 +317,70 @@ struct PanelView: View {
             }
             .frame(width: 60, height: 158).position(x: x, y: 653)
         }
+    }
+}
+
+// MARK: Display and soft keys
+
+/// The display with its ten soft keys, the name and the mode: the top of the front panel,
+/// drawn in the panel's design units.
+struct DisplaySection: View {
+    @EnvironmentObject var m: AppModel
+    @EnvironmentObject var pm: PanelModel
+
+    static let size = CGSize(width: PanelView.size.width, height: 276)
+
+    var body: some View {
+        let lines = pm.lines()
+        ZStack(alignment: .topLeading) {
+            HStack(spacing: 7) {
+                Text("ESQ-1").font(PanelAssets.title).foregroundStyle(Face.bone)
+                Text("EDITOR").font(PanelAssets.titleLight).foregroundStyle(Face.quiet)
+            }
+            .tracking(1.6).fixedSize().frame(width: 200, alignment: .leading).position(x: 140, y: 53)
+
+            ForEach(0..<10, id: \.self) { k in
+                Cap(name: "Soft key \(k + 1)", grey: true, width: 58) { pm.softKey(k) }
+                    .compositingGroup().opacity(pm.softKeyActive(k) ? 1 : 0.5)
+                    .at(PanelView.softKeyX(k), k < 5 ? 54 : 244)
+            }
+
+            HStack(spacing: 9) {
+                Circle().fill(m.ready ? Face.led : Color.orange).frame(width: 8, height: 8)
+                    .shadow(color: (m.ready ? Face.led : Color.orange).opacity(0.8), radius: 3.5)
+                PanelLabel(text: m.ready ? "\(m.runningMode.rawValue.capitalized) mode" : "Connecting")
+                if m.busy { ProgressView().controlSize(.mini) }
+            }
+            .frame(width: 200, alignment: .leading).position(x: 140, y: 244)
+
+            Glass(reflection: true).frame(width: 1080, height: 130)
+                .shadow(color: Face.vfd.opacity(0.09), radius: 23)
+                .position(x: 580, y: 149)
+            VFDDisplay(top: lines.0, bottom: lines.1)
+                .frame(width: 1003, height: 96).position(x: PanelView.charX + 501.5, y: 148)
+                .accessibilityElement().accessibilityLabel("Display")
+                .accessibilityValue("\(String(lines.0.chars)) \(String(lines.1.chars))")
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+    }
+}
+
+/// The display section across the top of the other pages, as wide as on the front panel, with
+/// less steel above and below it. In a low window it takes at most half the height.
+struct DisplayHead: View {
+    private static let size = CGSize(width: DisplaySection.size.width, height: 246)
+
+    var body: some View {
+        GeometryReader { g in
+            DisplaySection()
+                .offset(y: -24)
+                .frame(width: Self.size.width, height: Self.size.height, alignment: .top)
+                .scaleEffect(min(g.size.width / Self.size.width, g.size.height / Self.size.height))
+                .frame(width: g.size.width, height: g.size.height)
+        }
+        .aspectRatio(Self.size.width / Self.size.height, contentMode: .fit)
+        .frame(maxWidth: Self.size.width)      // never larger than its design size
+        .frame(maxWidth: .infinity)
     }
 }
 

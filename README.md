@@ -36,14 +36,14 @@ Like Unsoniq, the app waits for MIDI and the ESQ-1, then reads the Internal bank
 
 The **Panel** page (the first page, and the plug-in's first page) is a recreation of the ESQ-1's front:
 
-- **Display:** 2 × 40 slanted sixteen-segment characters with the unlit segments faintly visible, and the ESQ-1's underline cursor. Ten soft keys sit above and below it, over the five fields of each row.
+- **Display:** 2 × 40 slanted sixteen-segment characters with the unlit segments faintly visible, and the ESQ-1's underline cursor. Ten grey soft keys sit above and below it, over the five fields of each row. The other pages have the same display and soft keys at their top.
 - **Program select** shows the bank (INT 1, CRA 2 …) and its 10 names; a soft key plays that program. **Internal / Cart A / Cart B** and **1-4** pick the bank, the arrows step through programs.
 - **VOICE:** OSC 1-3, DCA 1-3, Filter, DCA 4, LFO 1-3, ENV 1-4, Mono (MODES page) and Split open ESQ-1 style edit pages. A soft key selects a field, then the arrows or the DATA ENTRY slider change it. Sync, AM, Mono and RESTART VC/ENV/OSC/CYC show their state on LEDs; Sync, AM and RESTART toggle directly. Pressing a page button again goes back to program select.
 - **Write:** WRITE PROGRAM, name with the arrows and LEFT/RIGHT, then *NEXT* and a soft key for the destination slot. **Compare** has an LED.
 - **Multi** (in Multi mode) shows the 9-strip mixer: name, key range, transpose and level cells over M/S/X buttons and a fader. A muted Synth's **M** turns bone and its text dims. The display shows the setups of a bank (MLTA1 …; **A/B/C** and **1-4** pick the bank, a soft key loads a setup). Click a Synth's name to choose its program on the display, or its range, transpose or level cell to change it with the arrows. **Voice** goes back to the program pages; **Setup** opens the Setup page. Outside Multi mode, Multi offers to restart in Multi mode.
 - **MOD** wheel sends CC 1 (into the mixer in Multi mode, on the ESQ-1's channel in Basic).
 
-The look is worn near-black steel with the green display as the main light. A red bar marks what is selected, a green LED marks what is switched on, and bone keys store or change a value. **Voice** and **Multi** keep the ESQ-1's yellow and blue as stripes. The yellow signal lines and their arrows follow the ESQ-1's front. The panel is drawn in SwiftUI on a grid taken from the soft keys. The other pages share its colors, typefaces and controls from `Look.swift`; the typefaces and steel grain are in `Resources`. **Graphs** keeps the earlier editor with envelope, filter and LFO graphs, and **Mixer** the earlier list view of Multi.
+The look is worn near-black steel with the green display as the main light. A red bar marks what is selected, a green LED marks what is switched on, bone keys store or change a value, and the soft keys are grey as on the ESQ-1. **Voice** and **Multi** keep the ESQ-1's yellow and blue as stripes. The yellow signal lines and their arrows follow the ESQ-1's front. The panel is drawn in SwiftUI on a grid taken from the soft keys. The other pages share its colors, typefaces and controls from `Look.swift`; the typefaces and steel grain are in `Resources`. **Graphs** keeps the earlier editor with envelope, filter and LFO graphs, and **Mixer** the earlier list view of Multi.
 
 ## Basic mode
 

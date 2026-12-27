@@ -118,9 +118,7 @@ final class PanelModel: ObservableObject {
     func lines() -> (VFDLine, VFDLine) {
         var t = VFDLine(), b = VFDLine()
         if !m.ready {
-            let words = m.display
-            t.put(0, String(words.prefix(40))); b.put(0, words.count > 40 ? String(words.dropFirst(40).prefix(40)) : "")
-            return (t, b)
+            return Self.wrapped(m.display)
         }
         func names(_ get: (Int) -> String, selected: Int?) {
             for k in 0..<10 {
@@ -163,8 +161,20 @@ final class PanelModel: ObservableObject {
             let cur: Int? = p / 40 == group && (p % 40) / 10 == bank ? p % 10 : nil
             names({ k in m.hardware[group]?[bank * 10 + k].trimmedName ?? "------" }, selected: cur)
         }
-        if let msg = message { t = VFDLine(); t.put(0, String(msg.prefix(40))) }
+        if let msg = message {
+            let w = Self.wrapped(msg)
+            t = w.0
+            if msg.count > 40 { b = w.1 }
+        }
         return (t, b)
+    }
+
+    /// A message over the display's two rows, broken between words.
+    static func wrapped(_ text: String) -> (VFDLine, VFDLine) {
+        guard text.count > 40 else { return (VFDLine(text), VFDLine()) }
+        let end = text.index(text.startIndex, offsetBy: 40)
+        let cut = text[end] == " " ? end : text[..<end].lastIndex(of: " ") ?? end
+        return (VFDLine(String(text[..<cut])), VFDLine(text[cut...].trimmingCharacters(in: .whitespaces)))
     }
 
     // MARK: Soft keys (0-4 above the display, 5-9 below)
@@ -239,6 +249,17 @@ final class PanelModel: ObservableObject {
             group = g
             if page != .write(dest: true) { page = .select }
         }
+    }
+
+    /// Another page opens, with the same display and soft keys at its top. A write in progress ends,
+    /// so that a soft key there never stores a program by surprise. The Mixer page shows the setups.
+    func leavePanel(toMixer: Bool) {
+        switch storedPage {
+        case .write: page = .select
+        case .multiWrite: page = .multiSetups
+        default: break
+        }
+        if toMixer { showMixer = true }
     }
 
     var isMultiWrite: Bool { if case .multiWrite = page { return true }; return false }

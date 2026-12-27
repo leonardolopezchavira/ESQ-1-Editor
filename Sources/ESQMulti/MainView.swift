@@ -35,7 +35,7 @@ struct MainView: View {
         } detail: {
             VStack(spacing: 0) {
                 if ui.page != .panel {
-                    DisplayBar()
+                    DisplayHead()
                     Groove()
                 }
                 Group {
@@ -57,36 +57,8 @@ struct MainView: View {
         .toolbarBackground(.visible, for: .windowToolbar)
         .preferredColorScheme(.dark)
         .environmentObject(m.panel)
+        .onChange(of: ui.page) { _, p in if p != .panel { m.panel.leavePanel(toMixer: p == .multi) } }
         .onChange(of: m.display) { _, v in if m.ready { m.panel.flash(v) } }
-    }
-}
-
-/// The ESQ-1's display, over the pages beside the front panel: the last message and the edit buffer.
-struct DisplayBar: View {
-    @EnvironmentObject var m: AppModel
-    var body: some View {
-        let columns = max(40, m.display.count, secondLine.count)
-        HStack(spacing: 16) {
-            VFDDisplay(top: VFDLine(m.display, width: columns), bottom: VFDLine(secondLine, width: columns))
-                .frame(maxWidth: 600).frame(height: 56)
-                .accessibilityElement().accessibilityLabel("Display").accessibilityValue("\(m.display), \(secondLine)")
-            Spacer(minLength: 0)
-            if m.busy || !m.ready { ProgressView().controlSize(.small) }
-            Text("\(m.runningMode.rawValue.capitalized) mode").foregroundStyle(Face.vfd).fixedSize()
-        }
-        .padding(.horizontal, 16).padding(.vertical, 7)
-        .background(Glass(reflection: true))
-        .padding(.horizontal, 14).padding(.vertical, 10)
-    }
-
-    var secondLine: String {
-        let mod = m.editIsModified ? "*" : ""
-        var s = "EDIT \(mod)\(m.edit.trimmedName)\(mod)"
-        if m.comparing { s += "   *C* COMPARE" }
-        if m.runningMode == .multi {
-            s += "   MULTI \(MultiSetupStore.label(m.multiIndex)) \(m.multiEdit.name)\(m.multiEdited ? " *C*" : "")"
-        }
-        return s
     }
 }
 
