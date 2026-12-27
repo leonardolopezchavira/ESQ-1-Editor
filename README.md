@@ -39,7 +39,7 @@ This code runs only on Apple platforms, because it uses SwiftUI, CoreMIDI and Au
 
 ## Startup
 
-Like Unsoniq, the app waits for MIDI and the ESQ-1, then reads the Internal bank and backs it up to `~/Library/Application Support/ESQ-1 Editor/Backups`. With **CARTRIDGE DUMP** on, it also reads Cart A and Cart B one program at a time (keypad CART, BANK, soft key, then a current program request) and backs them up. Before Multi mode uploads its own sequence, it backs up the whole sequencer memory (**BACKUP SEQ**).
+The app waits for MIDI and the ESQ-1, then reads the Internal bank and backs it up to `~/Library/Application Support/ESQ-1 Editor/Backups`. With **CARTRIDGE DUMP** on, it also reads Cart A and Cart B one program at a time (keypad CART, BANK, soft key, then a current program request) and backs them up. Before Multi mode uploads its own sequence, it backs up the whole sequencer memory (**BACKUP SEQ**).
 
 ## Front panel
 
@@ -52,11 +52,9 @@ The **Panel** page (the first page, and the plug-in's first page) is a recreatio
 - **Multi** (in Multi mode) shows the 9-strip mixer: name, key range, transpose and level cells over M/S/X buttons and a fader. A muted Synth's **M** turns bone and its text dims. The display shows the setups of a bank (MLTA1 …; **A/B/C** and **1-4** pick the bank, a soft key loads a setup). Click a Synth's name to choose its program on the display, or its range, transpose or level cell to change it with the arrows. **Voice** goes back to the program pages; **Setup** opens the Setup page. Outside Multi mode, Multi offers to restart in Multi mode.
 - **MOD** wheel sends CC 1 (into the mixer in Multi mode, on the ESQ-1's channel in Basic).
 
-The look is dark polished metal, brushed from side to side, with the green display as the main light. A red bar marks what is selected, a green LED marks what is switched on, bone keys store or change a value, and the soft keys are grey as on the ESQ-1. **Voice** and **Multi** keep the ESQ-1's yellow and blue as stripes. The yellow signal lines and their arrows follow the ESQ-1's front. The panel is drawn in SwiftUI on a grid taken from the soft keys. The other pages share its colors, typefaces and controls from `Look.swift`; the typefaces and brushed metal are in `Resources`. **Graphs** keeps the earlier editor with envelope, filter and LFO graphs, and **Mixer** the earlier list view of Multi.
-
 ## Basic mode
 
-- **Library:** BANKS (Internal, carts, your own library banks), TAGS (BASS, FX, KEYS, LEAD, PAD, PERC, WIND, stored in the spare program bits the way Unsoniq does), FOLDERS (folders of `.syx` files, read-only) and BACKUPS (program or sequence backups). Click a program to hear it, double-click to edit, arrow keys step through it. Right-click for copy, paste, tag, write and export. The Bank menu has new bank, `.syx` import/export, copy/paste whole bank and write a bank to Internal.
+- **Library:** BANKS (Internal, carts, your own library banks), TAGS (BASS, FX, KEYS, LEAD, PAD, PERC, WIND, stored in the spare program bits), FOLDERS (folders of `.syx` files, read-only) and BACKUPS (program or sequence backups). Click a program to hear it, double-click to edit, arrow keys step through it. Right-click for copy, paste, tag, write and export. The Bank menu has new bank, `.syx` import/export, copy/paste whole bank and write a bank to Internal.
 - **Program editor:** every parameter, on ESQ-1 style pages (ENV1-4, LFO1-3, OSC1-3, DCA1-3, DCA4, FILTER, MODES, SPLIT/LAYER). The envelope, filter and LFO pages have a graph; drag the handles. Edits play live on the ESQ-1 through its edit buffer. **COMPARE** toggles between the edit and the original. **WRITE** stores the program in Internal (with a backup first), a cartridge, or a library bank.
 
 ## Multi mode
@@ -94,19 +92,6 @@ What they do:
 
 Tested with `auval` (all six pass) and a small AU host against the fake ESQ-1: Multi startup and SEQ 25 upload, automation, split and transpose routing, Program Change re-upload, Sat through Multi, Basic Instr. sending to the ESQ-1 port, project state, the plug-in window and the app/plug-in lock. Not yet tried inside Logic or MainStage. Sat finds Multi only when the host runs both in the same plug-in process; if it says NEEDS ESQ-1 EDITOR while Multi is loaded, the host keeps them apart.
 
-## What Unsoniq does (findings)
-
-Unsoniq 1.0.4 (`co.uk.animaion.unsoniq`) is a native Swift/SwiftUI arm64 app with an Audio Unit MIDI processor ("Unsoniq Basic" and "Unsoniq Multi") and a satellite extension. It is a full editor and librarian. Its Multi mode, according to the app's own text:
-
-- reads the Internal bank (and optionally both cartridges);
-- sets the ESQ-1 keyboard and MIDI MODE to MULTI;
-- uses MIDI channels 1-9;
-- uses **SEQ25 and SEQ30**, backing up their contents and then replacing them;
-- uses the sequence handshake codes 04 (ACK), 05 (Reject), 07 (Alert) and 0D (No Free Sequence);
-- drives the front panel through virtual keypad presses (softkeys, TRACKS-SELECT, MODES, and so on).
-
-The binary is stripped. The Hopper demo could not run REA's Python bridge, and Ghidra and IDA are not installed, so no decompiled code was used. These findings come from the binary's strings plus the published Ensoniq spec. ESQ-1 Editor follows the same protocol but is an independent implementation.
-
 ## Protocol reference
 
 From Ensoniq's *ESQ-1 MIDI Implementation Specifications (Software v2.0)*, Appendix 2:
@@ -132,7 +117,7 @@ Sequence data layout (Margus Kliimask, 2005): 9-byte header (length, bars, seq#-
 - The plug-ins inside Logic, MainStage or another host, with the synth connected.
 - The cartridge read: it relies on the ESQ-1 answering a current program request right after a soft key press. Raise "Cartridge read settle time" if programs come back wrong.
 - Writing to a cartridge uses the keypad WRITE sequence and checks the result; if the check fails, cartridge writing is turned off for the session.
-- Hi-Res resonance bit and hidden waves come from Unsoniq's manual and the SQ-80 wave list; they may do nothing on some ESQ-1 ROMs.
+- Hi-Res resonance bit and hidden waves come from the SQ-80 wave list; they may do nothing on some ESQ-1 ROMs.
 
 ## Testing without the synth
 
@@ -155,4 +140,4 @@ Tested against it: startup with cartridge read and backups, live edits, WRITE to
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The Oswald and Barlow Condensed typefaces are under the SIL Open Font License (texts in `Resources/Fonts`). The program parameter map is ported from [sq80-fm1](https://github.com/leonardolopezchavira/sq80-fm1) (MIT). The sequence layout follows Margus Kliimask's notes (`docs-ESQ1-Sequencer-Format.txt`, no copyright claimed). Ensoniq and ESQ-1 are names of their owners; this project is not affiliated with Ensoniq or with Unsoniq.
+MIT, see [LICENSE](LICENSE). The Oswald and Barlow Condensed typefaces are under the SIL Open Font License (texts in `Resources/Fonts`). The program parameter map is ported from [sq80-fm1](https://github.com/leonardolopezchavira/sq80-fm1) (MIT). The sequence layout follows Margus Kliimask's notes (`docs-ESQ1-Sequencer-Format.txt`, no copyright claimed). Ensoniq and ESQ-1 are names of their owners; this project is not affiliated with Ensoniq.
